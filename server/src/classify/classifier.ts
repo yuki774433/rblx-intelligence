@@ -6,14 +6,42 @@ import type { GenreDef, TagDef } from "../../../shared/taxonomy.ts";
 import { normalizeText } from "../../../shared/query.ts";
 
 /** Aumente ao mudar pesos ou padrões: força a reclassificação de toda a base. */
-const VERSION = "1";
+const VERSION = "2";
 
 const NAME_HIT = 3;
-const OFFICIAL_SUBGENRE = 3;
+const STRONG_NAME = 2;
+const OFFICIAL_SUBGENRE = 2.5;
 const OFFICIAL_GENRE = 1.2;
 const DESCRIPTION_HIT = 1;
 const DESCRIPTION_CAP = 2;
 const GENRE_THRESHOLD = 2;
+/** Nome que sugere algo distante do gênero oficial costuma ser coincidência de palavra. */
+const OFFICIAL_MISMATCH = 1;
+/** "Criminal Simulator" diz mais por "criminal": a família genérica cede a vez ao subgênero. */
+const FAMILY_YIELDS = 1.2;
+
+/** Famílias coerentes com cada gênero oficial do Roblox. */
+const COMPATIBLE: Record<string, string[]> = {
+  "Simulation": ["simulator", "incremental", "tycoon", "rng", "steal", "vehicles", "sandbox"],
+  "Action": ["action", "fighting", "shooter", "steal"],
+  "Survival": ["survival", "horror", "party"],
+  "Obby & Platformer": ["obby"],
+  "Roleplay & Avatar Sim": ["roleplay", "social"],
+  "Sports & Racing": ["sports", "vehicles"],
+  "Shooter": ["shooter"],
+  "RPG": ["rpg"],
+  "Party & Casual": ["party", "creative", "puzzle", "social"],
+  "Strategy": ["tower-defense", "strategy"],
+  "Adventure": ["rpg", "horror", "survival", "puzzle", "obby"],
+  "Puzzle": ["puzzle", "party"],
+  "Social": ["social", "roleplay"],
+  "Shopping": ["social"],
+  "Entertainment": ["creative", "social"],
+  "Education": ["creative"],
+};
+
+/** Rótulos entre colchetes que descrevem o jogo; o resto ali é aviso de atualização. */
+const BRACKET_LABELS = /\b(horror|fps|rp|roleplay|obby|tycoon|simulator|survival|sandbox|puzzle|anomaly|skinwalker|scp|detective|squid game|tower defense|rng|asmr|open world)\b/g;
 
 export interface ClassifierInput {
   name: string;
@@ -33,6 +61,17 @@ export function cleanName(name: string): string {
   const stripped = name.replace(/[[({【「][^\])}】」]*[\])}】」]/g, " ");
   const base = normalizeText(stripped);
   return base || normalizeText(name);
+}
+
+/** Nome limpo mais os rótulos de gênero que o autor pôs entre colchetes, como "[HORROR]". */
+function labelledName(name: string): string {
+  const base = cleanName(name);
+  const labels = new Set<string>();
+  for (const [bracket] of name.matchAll(/[[({【「][^\])}】」]*[\])}】」]/g)) {
+    if (/\b(upd|update|new|soon)\b/i.test(bracket)) continue;
+    for (const [label] of normalizeText(bracket).matchAll(BRACKET_LABELS)) labels.add(label);
+  }
+  return [base, ...[...labels].filter((label) => !` ${base} `.includes(` ${label} `))].join(" ");
 }
 
 function globalOf(pattern: RegExp): RegExp {
@@ -59,6 +98,16 @@ function scoreGenre(def: GenreDef, name: string, description: string, input: Cla
   if (inName.length) {
     score += NAME_HIT + Math.min(inName.length - 1, 2) * 0.5;
     why.push(`nome: ${inName.join(", ")}`);
+  }
+  const strong = matchesIn(def.s, name);
+  if (strong.length) {
+    if (!inName.length) {
+      score += NAME_HIT;
+      why.push(`nome: ${strong.join(", ")}`);
+    }
+    score += STRONG_NAME;
+  } else if (inName.length && input.genreL1 && COMPATIBLE[input.genreL1]?.includes(def.parent ?? def.id) === false) {
+    score -= OFFICIAL_MISMATCH;
   }
   if (input.genreL2 && def.o?.includes(input.genreL2)) {
     score += OFFICIAL_SUBGENRE;
@@ -88,7 +137,7 @@ function scoreTag(def: TagDef, kind: "theme" | "mechanic", name: string, descrip
  * conferir na tela do jogo. O primeiro gênero da lista é o principal.
  */
 export function classify(input: ClassifierInput): Classification {
-  const name = cleanName(input.name);
+  const name = labelledName(input.name);
   const fullName = normalizeText(input.name);
   const description = normalizeText(input.description);
 
@@ -100,7 +149,7 @@ export function classify(input: ClassifierInput): Classification {
   const ranked = scored
     .map((t) => {
       const parent = parentOf.get(t.tag);
-      const boost = parent ? Math.min((byId.get(parent)?.score ?? 0) * 0.35, 1.5) + 0.4 : 0;
+      const boost = parent ? Math.min((byId.get(parent)?.score ?? 0) * 0.35, 1.5) + 0.4 : -FAMILY_YIELDS;
       return { tag: t, rank: t.score + boost };
     })
     .filter((r) => r.tag.score >= GENRE_THRESHOLD)
@@ -114,7 +163,13 @@ export function classify(input: ClassifierInput): Classification {
   }
 
   const top = ranked[0]?.rank ?? 0;
-  const genres = ranked.filter((r) => r.rank >= Math.max(GENRE_THRESHOLD, top * 0.45)).slice(0, 4).map((r) => r.tag);
+  const genres = ranked.filter((r) => r.rank >= top * 0.45).slice(0, 4).map((r) => r.tag);
+
+  // Nada no texto aponta para uma categoria: vale o gênero que o próprio criador marcou no Roblox.
+  if (!genres.length) {
+    const official = scored.filter((t) => t.evidence.includes("Roblox: ")).sort((a, b) => b.score - a.score)[0];
+    if (official) genres.push(official);
+  }
 
   const tags = (defs: TagDef[], kind: "theme" | "mechanic") =>
     defs.map((def) => scoreTag(def, kind, kind === "theme" ? name : fullName, description)).filter((t) => t !== null).sort((a, b) => b.score - a.score);

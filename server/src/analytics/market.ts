@@ -192,7 +192,7 @@ function buildOpportunities(genres: readonly GenreStats[], gaps: ReturnType<type
 
   const themeSize = new Map<string, number>();
   for (const r of rows) for (const t of r.themes) themeSize.set(t, (themeSize.get(t) ?? 0) + 1);
-  const cells = [...gaps.byKey].filter(([, list]) => list.length >= 3 && list.length <= 25);
+  const cells = [...gaps.byKey].filter(([, list]) => list.length >= 4 && list.length <= 25);
   const perGame = (list: GameRow[]) => median(list.map(ccuOf)) ?? 0;
   const rankDemand = percentileRanker(cells.map(([, list]) => perGame(list)));
   const rankCount = percentileRanker(cells.map(([, list]) => list.length));
@@ -205,7 +205,9 @@ function buildOpportunities(genres: readonly GenreStats[], gaps: ReturnType<type
     const ranked = [...list].sort((a, b) => ccuOf(b) - ccuOf(a));
     const total = sum(list.map(ccuOf));
     const leader = ccuOf(ranked[0]!) / total;
-    const score = Math.round(100 * (0.4 * rankDemand(perGame(list)) + 0.2 * (1 - rankCount(list.length)) + 0.15 * (1 - leader)) + 0.25 * genre.opportunity);
+    const raw = 100 * (0.4 * rankDemand(perGame(list)) + 0.2 * (1 - rankCount(list.length)) + 0.15 * (1 - leader)) + 0.25 * genre.opportunity;
+    // Poucos exemplos puxam a nota para o meio: 4 jogos não sustentam uma nota extrema.
+    const score = Math.round(50 + (raw - 50) * (list.length / (list.length + 4)));
     const why = [
       `${proven.length} de ${list.length} jogos com essa mistura passam de 200 jogadores`,
       `Mediana de ${num(perGame(list))} jogadores por jogo, com só ${list.length} concorrentes ativos na base`,

@@ -92,7 +92,7 @@ export class Collector {
         this.db.setMeta("discovery_at", String(startedAt));
       }
       const fresh = await step("novos jogos", 0, () => admitCandidates(this.api, this.store, startedAt, options.admit ?? 1500));
-      await step("imagens", 0, () => refreshMedia(this.api, this.store, startedAt, 1200));
+      await step("imagens", 0, () => refreshMedia(this.api, this.store, startedAt, 6000));
       await step("passes", 0, () => refreshPasses(this.api, this.store, startedAt, 60));
       await step("resumos", undefined, () => {
         rollup(this.db, startedAt);
