@@ -110,8 +110,9 @@ const GAMES = "https://games.roblox.com";
 const APIS = "https://apis.roblox.com";
 const THUMBS = "https://thumbnails.roblox.com";
 
+/** O Roblox recusa mais de 50 jogos por pedido. */
 export const GAME_BATCH = 50;
-const VOTE_BATCH = 50;
+const VOTE_BATCH = 100;
 const ICON_BATCH = 100;
 const THUMB_BATCH = 40;
 const PARALLEL = 4;
@@ -227,11 +228,6 @@ export class RobloxApi {
       if (!token) break;
     }
     return games;
-  }
-
-  async recommendations(universeId: number): Promise<FoundGame[]> {
-    const body = (await this.http.getJson(`${GAMES}/v1/games/recommendations/game/${universeId}?maxRows=50&isTruncatedResultsEnabled=false`)) as Json;
-    return asArray(body.games).map(parseFound).filter((g) => g !== null);
   }
 
   /** Outros jogos públicos do mesmo criador: revela lançamentos antes de aparecerem nas listas. */

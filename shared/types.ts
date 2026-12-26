@@ -80,6 +80,8 @@ export interface GameRow {
   firstSeen: number;
   lastAt: number | null;
   historySource: "own" | "own+imported" | "none";
+  /** O crescimento mostrado usa o histórico importado porque o próprio ainda é curto. */
+  gImported: boolean;
 }
 
 export interface HistoryPoint {
@@ -89,6 +91,8 @@ export interface HistoryPoint {
   max: number | null;
   visits: number | null;
   favorites?: number | null;
+  /** Só no histórico importado: quantas leituras formaram a média do dia. */
+  readings?: number;
 }
 
 export interface GameHistory {

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { GameHistory, GameRow } from "../../../shared/types.ts";
-import { dateTime, dateUtc, esc, int, short } from "../lib/format.ts";
+import { dateTime, dateUtc, esc, int, pct, short } from "../lib/format.ts";
 import { axis, Chart, INK, SERIES, tipRow, tooltip } from "./chart.tsx";
 import { shortName } from "../components/ui.tsx";
 
@@ -38,6 +38,7 @@ export function HistoryChart({ history, metric, height = 300, busy }: { history:
     const own = withGaps(history.own.map((p) => ({ t: p.t, v: p.avg })), gapFor(history.resolution));
     const imported = history.imported ? withGaps(history.imported.points.map((p) => ({ t: p.t, v: Math.round(p.avg) })), gapFor("day")) : [];
     const range = new Map(history.own.map((p) => [p.t * 1000, p]));
+    const readings = new Map((history.imported?.points ?? []).map((p) => [p.t * 1000, p.readings]));
     const both = own.length > 0 && imported.length > 0;
     return {
       grid: { ...FULL_GRID, top: both ? 40 : 16, bottom: history.own.length + imported.length > 60 ? 44 : 8 },
@@ -55,7 +56,9 @@ export function HistoryChart({ history, metric, height = 300, busy }: { history:
           const t = live[0]!.value[0];
           const extra = range.get(t);
           const minmax = extra?.min != null && extra.max != null && extra.min !== extra.max ? `<div class="tip-note">mínimo ${int(extra.min)}, máximo ${int(extra.max)}</div>` : "";
-          return label(t / 1000, daily || live.every((i) => i.seriesName !== "Nossa coleta")) + live.map((i) => tipRow(i.color, int(i.value[1]), i.seriesName)).join("") + minmax;
+          const count = live.some((i) => i.seriesName !== "Nossa coleta") ? readings.get(t) : undefined;
+          const few = count != null && count < 12 ? `<div class="tip-note">média de só ${count} ${count === 1 ? "leitura" : "leituras"} no dia</div>` : "";
+          return label(t / 1000, daily || live.every((i) => i.seriesName !== "Nossa coleta")) + live.map((i) => tipRow(i.color, int(i.value[1]), i.seriesName)).join("") + minmax + few;
         },
       }),
       series: [
@@ -126,11 +129,11 @@ export function AgeScatter({ rows, highlight, onPick, height = 380 }: { rows: Ga
 const gameLabel = (r: GameRow) => shortName(r.name, 40);
 
 /** Por hora, a área parte do zero. Por dia, o eixo se ajusta à variação e a área some para não exagerar. */
-export function TimeArea({ points, height = 240, daily, name }: { points: { t: number; ccu: number }[]; height?: number; daily?: boolean; name: string }) {
+export function TimeArea({ points, height = 240, daily, name, share }: { points: { t: number; ccu: number }[]; height?: number; daily?: boolean; name: string; share?: boolean }) {
   const option = useMemo(() => ({
-    grid: FULL_GRID, xAxis: axis.time(), yAxis: axis.value({ scale: daily ?? false, axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
-    tooltip: tooltip({ trigger: "axis", formatter: (p: { value: [number, number] }[]) => (p[0]?.value[1] == null ? "" : `${daily ? dateUtc(p[0].value[0] / 1000) : dateTime(p[0].value[0] / 1000)}${tipRow(SERIES[0]!, int(p[0].value[1]), name)}`) }),
+    grid: FULL_GRID, xAxis: axis.time(), yAxis: axis.value({ scale: daily ?? false, axisLabel: { color: INK.secondary, formatter: (v: number) => (share ? pct(v, 1) : short(v)) } }),
+    tooltip: tooltip({ trigger: "axis", formatter: (p: { value: [number, number] }[]) => (p[0]?.value[1] == null ? "" : `${daily ? dateUtc(p[0].value[0] / 1000) : dateTime(p[0].value[0] / 1000)}${tipRow(SERIES[0]!, share ? pct(p[0].value[1], 2) : int(p[0].value[1]), name)}`) }),
     series: [{ type: "line", data: withGaps(points.map((p) => ({ t: p.t, v: p.ccu })), daily ? 2.5 * 86_400 : 5 * 3600), showSymbol: points.length < 30, symbol: "circle", symbolSize: 8, lineStyle: { width: 2, color: SERIES[0], join: "round" }, itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, areaStyle: daily ? undefined : { color: SERIES[0], opacity: 0.1 } }],
-  }), [points, daily, name]);
+  }), [points, daily, name, share]);
   return <Chart option={option} height={height} label={name} />;
 }

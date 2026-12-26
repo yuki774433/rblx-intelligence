@@ -20,10 +20,23 @@ export interface HttpStats {
   throttled: number;
 }
 
+/** Estado de um grupo de endereços que divide o mesmo limite no servidor. */
 interface Lane {
-  gap: number;
   nextAt: number;
-  streak: number;
+  /** Fim da janela de contagem atual e a duração dela, que muda por endereço. */
+  windowEnd: number;
+  windowMs: number;
+  /** Cota informada no cabeçalho x-ratelimit-limit. A real pode ser menor. */
+  declared: number;
+  sent: number;
+  ok: number;
+  /** A janela atual já levou um 429. */
+  hit: boolean;
+  /** Pedidos que cabem numa janela, aprendido com os 429. Nulo enquanto não houve nenhum. */
+  capacity: number | null;
+  /** Janelas seguidas em que quase nada passou. */
+  starved: number;
+  closedUntil: number;
 }
 
 export interface HttpOptions {
@@ -34,12 +47,17 @@ export interface HttpOptions {
   fetchImpl?: typeof fetch;
 }
 
-const MAX_GAP_MS = 8_000;
-const RECOVERY_STREAK = 25;
+const WINDOW_MS = 60_000;
+const MIN_LEARNED = 3;
+const CLOSED_MS = 10 * 60_000;
+
+const laneKey = (url: URL) => `${url.host}${url.pathname.split("/").slice(0, 5).map((part) => (/^\d+$/.test(part) ? "#" : part)).join("/")}`;
 
 /**
- * Cliente HTTP com uma fila por host. O espaçamento entre pedidos dobra a cada 429 e volta a cair
- * aos poucos, então o coletor encontra sozinho o ritmo que o Roblox aceita.
+ * Cliente HTTP com uma fila por grupo de endereços. O Roblox conta pedidos por janela de um minuto e
+ * cada endereço tem uma cota diferente e não documentada. O cliente descobre a cota no primeiro 429,
+ * espera a janela virar e daí em diante para um pedido antes do limite, testando de vez em quando se
+ * cabe mais um.
  */
 export class RobloxHttp {
   readonly stats: HttpStats = { requests: 0, errors: 0, throttled: 0 };
@@ -50,53 +68,90 @@ export class RobloxHttp {
     this.#options = { maxRetries: 4, fetchImpl: fetch, ...options, baseOverride: options.baseOverride ?? null };
   }
 
-  #lane(host: string): Lane {
-    let lane = this.#lanes.get(host);
+  #lane(url: string): Lane {
+    const key = laneKey(new URL(url));
+    let lane = this.#lanes.get(key);
     if (!lane) {
-      lane = { gap: this.#options.minGapMs, nextAt: 0, streak: 0 };
-      this.#lanes.set(host, lane);
+      lane = { nextAt: 0, windowEnd: 0, windowMs: WINDOW_MS, declared: Infinity, sent: 0, ok: 0, hit: false, capacity: null, starved: 0, closedUntil: 0 };
+      this.#lanes.set(key, lane);
     }
     return lane;
   }
 
   async #waitTurn(lane: Lane): Promise<void> {
-    const now = Date.now();
-    const at = Math.max(now, lane.nextAt);
-    lane.nextAt = at + lane.gap;
-    if (at > now) await sleep(at - now);
+    for (;;) {
+      const now = Date.now();
+      if (now >= lane.windowEnd) {
+        if (lane.capacity != null && !lane.hit && lane.sent >= lane.capacity) lane.capacity++;
+        if (!lane.hit) lane.starved = 0;
+        lane.windowEnd = now + lane.windowMs;
+        lane.sent = 0;
+        lane.ok = 0;
+        lane.hit = false;
+      }
+      const full = lane.hit || lane.sent >= Math.min(lane.declared, lane.capacity ?? Infinity);
+      if (!full) {
+        lane.sent++;
+        const at = Math.max(now, lane.nextAt);
+        lane.nextAt = at + this.#options.minGapMs;
+        if (at > now) await sleep(at - now);
+        return;
+      }
+      await sleep(lane.windowEnd - now + 50 + Math.random() * 150);
+    }
+  }
+
+  #readQuota(lane: Lane, header: string | null): void {
+    const match = /^(\d+)\b.*?;w=(\d+)/.exec(header ?? "");
+    if (!match) return;
+    const windowMs = Number(match[2]) * 1000;
+    // Janela de outro tamanho: o que foi aprendido com a anterior não vale mais.
+    if (windowMs !== lane.windowMs) lane.capacity = null;
+    lane.windowMs = windowMs;
+    lane.declared = Math.max(1, Number(match[1]));
+    lane.windowEnd = Math.min(lane.windowEnd, Date.now() + windowMs);
+  }
+
+  /** Vários pedidos em voo recebem 429 juntos; só o primeiro de cada janela muda o ritmo. */
+  #throttled(lane: Lane, waitMs: number): void {
+    this.stats.throttled++;
+    if (lane.hit) return;
+    lane.hit = true;
+    lane.capacity = lane.ok >= MIN_LEARNED ? lane.ok : lane.capacity;
+    lane.starved = lane.ok < MIN_LEARNED ? lane.starved + 1 : 0;
+    lane.windowEnd = Date.now() + waitMs;
+    // Cota quase zerada por vários minutos: melhor desistir por ora do que segurar o ciclo inteiro.
+    if (lane.starved >= 2) lane.closedUntil = Date.now() + CLOSED_MS;
   }
 
   async getText(url: string): Promise<string> {
     const { host } = new URL(url);
-    const lane = this.#lane(host);
+    const lane = this.#lane(url);
     const target = this.#options.baseOverride ? url.replace(/^https:\/\//, `${this.#options.baseOverride}/`) : url;
 
     for (let attempt = 0; ; attempt++) {
+      if (Date.now() < lane.closedUntil) throw new RobloxError("Cota esgotada por alguns minutos", 429, url);
       await this.#waitTurn(lane);
       this.stats.requests++;
       let failure: RobloxError;
-      let retryAfterMs = 0;
+      let backoff = 500 * 2 ** attempt * (0.75 + Math.random() * 0.5);
       try {
         const response = await this.#options.fetchImpl(target, {
           headers: { accept: "application/json, text/plain, */*", "user-agent": "rblx-intelligence/1.0" },
           signal: AbortSignal.timeout(this.#options.timeoutMs),
         });
+        this.#readQuota(lane, response.headers.get("x-ratelimit-limit"));
         if (response.ok) {
-          lane.streak++;
-          if (lane.streak >= RECOVERY_STREAK && lane.gap > this.#options.minGapMs) {
-            lane.gap = Math.max(this.#options.minGapMs, lane.gap * 0.7);
-            lane.streak = 0;
-          }
+          lane.ok++;
           return await response.text();
         }
         await response.body?.cancel();
         failure = new RobloxError(`HTTP ${response.status}`, response.status, url);
         if (response.status === 429) {
-          this.stats.throttled++;
-          lane.streak = 0;
-          lane.gap = Math.min(MAX_GAP_MS, Math.max(lane.gap, 100) * 2);
-          retryAfterMs = Number(response.headers.get("retry-after") ?? 0) * 1000;
-          lane.nextAt = Math.max(lane.nextAt, Date.now() + Math.max(retryAfterMs, lane.gap));
+          const header = (name: string) => Number(response.headers.get(name) ?? 0) * 1000 || 0;
+          const wait = Math.min(WINDOW_MS + 5000, Math.max(header("retry-after"), header("x-ratelimit-reset"), 1000 * 2 ** attempt));
+          this.#throttled(lane, wait);
+          backoff = 0; // a fila já segura até a janela virar
         } else if (response.status < 500 && response.status !== 408) {
           this.stats.errors++;
           throw failure;
@@ -109,9 +164,8 @@ export class RobloxHttp {
         this.stats.errors++;
         throw failure;
       }
-      const backoff = Math.max(retryAfterMs, 500 * 2 ** attempt * (0.75 + Math.random() * 0.5));
-      log.warn(`${failure.message} em ${host}; nova tentativa em ${Math.round(backoff)} ms`, { attempt: attempt + 1 });
-      await sleep(backoff);
+      if (failure.status !== 429) log.warn(`${failure.message} em ${host}; nova tentativa em ${Math.round(backoff)} ms`, { attempt: attempt + 1 });
+      if (backoff) await sleep(backoff);
     }
   }
 

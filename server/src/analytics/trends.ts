@@ -1,3 +1,4 @@
+import { DAY } from "../config.ts";
 import { clamp, median, percentileRanker, round, sum } from "../../../shared/stats.ts";
 import { GENRES, MECHANICS, tagLabel, THEMES } from "../../../shared/taxonomy.ts";
 import type { GameRow, GenreStats, NamePattern, TagMove, TrendEpisode, Trends } from "../../../shared/types.ts";
@@ -115,6 +116,16 @@ export function findEpisodes(tag: string, label: string, series: readonly [numbe
   return episodes;
 }
 
+/**
+ * Público do jogo como se todo dia tivesse o tamanho de um dia típico do mercado. Tira o efeito de fim
+ * de semana, de férias e da hora em que a leitura caiu, que mexem com todos os jogos ao mesmo tempo.
+ */
+export function againstMarket(panel: DailyPanel, market: readonly [number, number][]): (id: number) => ReadonlyMap<number, number> {
+  const typical = median(market.map((p) => p[1])) ?? 0;
+  const factor = new Map(market.map(([t, v]) => [t / DAY, v > 0 ? typical / v : 1]));
+  return (id) => new Map([...(panel.games.get(id) ?? [])].map(([day, v]) => [day, v * (factor.get(day) ?? 1)]));
+}
+
 /** Dias entre a primeira e a última vez que o jogo ficou acima de metade do próprio pico. */
 export function daysAboveHalf(days: ReadonlyMap<number, number>): { days: number; finished: boolean } | null {
   if (days.size < 30) return null;
@@ -129,6 +140,7 @@ export function daysAboveHalf(days: ReadonlyMap<number, number>): { days: number
 export function buildTrends(rows: readonly GameRow[], genres: readonly GenreStats[], patterns: NamePattern[], panel: DailyPanel, now: number): Trends {
   const active = rows.filter((r) => (r.ccu ?? 0) >= 5);
   const market = sumDaily(panel, panel.games.keys());
+  const relative = againstMarket(panel, market.points);
   const moves = buildMoves(rows);
   const groups: { tag: string; ids: number[] }[] = [
     ...GENRES.map((g) => ({ tag: g.id, ids: rows.filter((r) => r.genre === g.id || r.family === g.id).map((r) => r.id) })),
@@ -139,13 +151,13 @@ export function buildTrends(rows: readonly GameRow[], genres: readonly GenreStat
   for (const { tag, ids } of groups) {
     const { points, games } = sumDaily(panel, ids);
     if (games < 5 || points.length < 5) continue;
-    tagSeries.push({ tag, label: tagLabel(tag), games, points });
+    tagSeries.push({ tag, label: tagLabel(tag), games, points: points.map(([t, v], i) => [t, market.points[i]![1] > 0 ? round(v / market.points[i]![1], 5) : 0]) });
     episodes.push(...findEpisodes(tag, tagLabel(tag), points, market.points));
   }
   const lifetimes = genres
     .filter((g) => g.active >= 8)
     .map((g) => {
-      const spans = rows.filter((r) => r.genre === g.tag || r.family === g.tag).map((r) => daysAboveHalf(panel.games.get(r.id) ?? new Map())).filter((s) => s !== null);
+      const spans = rows.filter((r) => r.genre === g.tag || r.family === g.tag).map((r) => daysAboveHalf(relative(r.id))).filter((s) => s !== null);
       const finished = spans.filter((s) => s.finished);
       return {
         tag: g.tag, label: g.label, games: spans.length, finished: finished.length,

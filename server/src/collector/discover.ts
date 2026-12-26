@@ -2,7 +2,7 @@ import type { Db } from "../db/index.ts";
 import { config, DAY, HOUR } from "../config.ts";
 import { errorText, logger } from "../log.ts";
 import type { GameInfo, RobloxApi } from "../roblox/api.ts";
-import { mapLimit } from "../roblox/http.ts";
+import { chunk, mapLimit } from "../roblox/http.ts";
 import type { NamePattern } from "../../../shared/types.ts";
 import { SEED_KEYWORDS } from "./keywords.ts";
 import type { Store } from "./store.ts";
@@ -61,19 +61,18 @@ async function searchKeywords(api: RobloxApi, store: Store, now: number, limit: 
   return tally("busca", results);
 }
 
-async function followRecommendations(api: RobloxApi, store: Store, now: number, limit: number): Promise<number> {
-  // Prioriza jogos novos com público: os recomendados deles tendem a ser do mesmo nicho emergente.
-  const seeds = store.db.all<{ id: number }>(
-    `SELECT universe_id AS id FROM games WHERE status = 'active' AND playing >= 20 AND (recs_at IS NULL OR recs_at < ?)
-     ORDER BY recs_at IS NOT NULL, (created_at > ?) DESC, playing DESC LIMIT ?`,
-    now - 7 * DAY, now - 120 * DAY, limit,
-  );
-  const results = await mapLimit(seeds, PARALLEL, async ({ id }) => {
-    const found = await api.recommendations(id);
-    store.db.run("UPDATE games SET recs_at = ? WHERE universe_id = ?", now, id);
-    return store.addCandidates("recomendado", found, now);
+/** Países com muitos jogadores: o que estoura em um deles costuma aparecer lá antes da lista mundial. */
+const COUNTRIES = ["br", "us", "id", "ph", "mx", "vn", "th", "gb", "tr", "in", "co", "ar", "fr", "de", "sa", "jp", "kr", "pl", "my", "pe"];
+
+async function readCountries(api: RobloxApi, store: Store, now: number, limit: number): Promise<number> {
+  const turn = Number(store.db.getMeta("country_turn") ?? 0);
+  const countries = Array.from({ length: Math.min(limit, COUNTRIES.length) }, (_, i) => COUNTRIES[(turn + i) % COUNTRIES.length]!);
+  store.db.setMeta("country_turn", String((turn + countries.length) % COUNTRIES.length));
+  const results = await mapLimit(countries, 2, async (country) => {
+    const lists = await api.charts("phone", country);
+    return lists.reduce((n, list) => n + store.addCandidates(`país:${country}`, list.games, now), 0);
   });
-  return tally("recomendações", results);
+  return tally("países", results);
 }
 
 async function followCreators(api: RobloxApi, store: Store, now: number, limit: number): Promise<number> {
@@ -102,14 +101,14 @@ function tally(label: string, results: PromiseSettledResult<number>[]): number {
 export interface DiscoveryOptions {
   keywords: number;
   pages: number;
-  recommendations: number;
+  countries: number;
   creators: number;
 }
 
 export async function discover(api: RobloxApi, store: Store, now: number, options: DiscoveryOptions): Promise<number> {
   const fresh =
     (await searchKeywords(api, store, now, options.keywords, options.pages)) +
-    (await followRecommendations(api, store, now, options.recommendations)) +
+    (await readCountries(api, store, now, options.countries)) +
     (await followCreators(api, store, now, options.creators));
   log.info(`${fresh} jogos desconhecidos encontrados`);
   return fresh;
@@ -122,18 +121,22 @@ export async function admitCandidates(api: RobloxApi, store: Store, now: number,
   const slots = Math.min(limit, config.maxGames - store.countGames());
   if (slots <= 0) return 0;
   const ids = store.takeCandidates(slots);
-  if (!ids.length) return 0;
-  const { items, failed } = await api.games(ids);
-  const good = items.filter((g) => worthTracking(g, now));
-  const goodIds = good.map((g) => g.universeId);
-  const votes = await api.votes(goodIds);
-  const { fresh } = store.saveReadings(good, new Map(votes.items.map((v) => [v.universeId, v])), now);
-  const accepted = new Set(goodIds);
-  store.rejectCandidates(items.filter((g) => !accepted.has(g.universeId)).map((g) => g.universeId), now);
-  const returned = new Set(items.map((g) => g.universeId));
-  const failedSet = new Set(failed);
-  store.markMissing(ids.filter((id) => !returned.has(id) && !failedSet.has(id)), now);
-  log.info(`${fresh} jogos novos na base`, { avaliados: ids.length, recusados: items.length - good.length });
+  let fresh = 0;
+  let refused = 0;
+  // Grava a cada 500: uma interrupção no meio da carga inicial não perde o que já foi lido.
+  for (const part of chunk(ids, 500)) {
+    const { items, failed } = await api.games(part);
+    const good = items.filter((g) => worthTracking(g, now));
+    const goodIds = good.map((g) => g.universeId);
+    const votes = await api.votes(goodIds);
+    fresh += store.saveReadings(good, new Map(votes.items.map((v) => [v.universeId, v])), now).fresh;
+    const accepted = new Set(goodIds);
+    store.rejectCandidates(items.filter((g) => !accepted.has(g.universeId)).map((g) => g.universeId), now);
+    refused += items.length - good.length;
+    const known = new Set([...items.map((g) => g.universeId), ...failed]);
+    store.markMissing(part.filter((id) => !known.has(id)), now);
+  }
+  if (ids.length) log.info(`${fresh} jogos novos na base`, { avaliados: ids.length, recusados: refused });
   return fresh;
 }
 

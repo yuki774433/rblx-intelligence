@@ -6,7 +6,8 @@ export interface PackedHistory {
   h: [number, (number | null)[]] | null;
   /** [dia, média, mínimo, máximo, visitas] */
   d: [number, number, number, number, number | null][];
-  i: { source: string; url: string; points: [number, number, number | null, number | null, number | null][] } | null;
+  /** Igual, mais o número de leituras do dia. */
+  i: { source: string; url: string; points: [number, number, number | null, number | null, number | null, number][] } | null;
 }
 
 export const SHARDS = 256;
@@ -24,7 +25,7 @@ export function unpackHistory(id: number, range: string, packed: PackedHistory, 
   const own = days <= 30 && packed.h
     ? packed.h[1].flatMap((v, i) => (v == null || (packed.h![0] + i) * HOUR < since ? [] : [point((packed.h![0] + i) * HOUR, v)]))
     : packed.d.filter((d) => d[0] * DAY >= since).map((d) => point(d[0] * DAY, d[1], d[2], d[3], d[4]));
-  const imported = days >= 7 && packed.i ? packed.i.points.filter((p) => p[0] * DAY >= since).map((p) => point(p[0] * DAY, p[1], p[2], p[3], p[4])) : [];
+  const imported = days >= 7 && packed.i ? packed.i.points.filter((p) => p[0] * DAY >= since).map((p) => ({ ...point(p[0] * DAY, p[1], p[2], p[3], p[4]), readings: p[5] })) : [];
   return {
     id, range, resolution: days <= 30 ? "hour" : "day", own,
     imported: packed.i && imported.length ? { source: packed.i.source, url: packed.i.url, points: imported } : null,

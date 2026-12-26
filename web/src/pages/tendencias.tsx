@@ -122,16 +122,23 @@ function Moves({ moves }: { moves: TagMove[] }) {
   );
 }
 
+const gain = (s: Trends["tagSeries"][number]) => {
+  const mean = (list: [number, number][]) => list.reduce((n, p) => n + p[1], 0) / Math.max(list.length, 1);
+  return mean(s.points.slice(-7)) - mean(s.points.slice(0, 14));
+};
+
 function Series({ trends }: { trends: Trends }) {
-  const best = useMemo(() => [...trends.tagSeries].sort((a, b) => (b.points.at(-1)?.[1] ?? 0) - (a.points.at(-1)?.[1] ?? 0)), [trends]);
-  const [tag, setTag] = useState(best[0]?.tag ?? "");
+  const best = useMemo(() => [...trends.tagSeries].sort((a, b) => a.label.localeCompare(b.label)), [trends]);
+  // Abre no que mais ganhou fatia no período, não no maior.
+  const mover = useMemo(() => [...trends.tagSeries].filter((s) => s.games >= 15).sort((a, b) => gain(b) - gain(a))[0]?.tag, [trends]);
+  const [tag, setTag] = useState(mover ?? best[0]?.tag ?? "");
   const current = best.find((s) => s.tag === tag) ?? best[0];
   if (!current) return null;
   return (
-    <Panel title="Linha do tempo de um gênero ou tema" source="calculated" sub={`Média diária de ${int(current.games)} jogos com histórico no período.`}
+    <Panel title="Fatia do mercado, dia a dia" source="calculated" sub={`Público de ${int(current.games)} jogos dividido pelo público total do dia, com histórico importado.`}
       actions={<select id="t-serie" aria-label="Gênero ou tema" value={current.tag} onChange={(e) => setTag(e.target.value)}>{best.map((s) => <option key={s.tag} value={s.tag}>{s.label}</option>)}</select>}
-      table={{ head: ["Dia", "Jogadores"], rows: [...current.points].reverse().map(([t, v]) => [dateUtc(t), int(v)]) }}>
-      <TimeArea daily name={`jogando ${current.label}`} points={current.points.map(([t, ccu]) => ({ t, ccu }))} height={280} />
+      table={{ head: ["Dia", "Fatia"], rows: [...current.points].reverse().map(([t, v]) => [dateUtc(t), pct(v, 2)]) }}>
+      <TimeArea daily share name={current.label} points={current.points.map(([t, ccu]) => ({ t, ccu }))} height={280} />
     </Panel>
   );
 }

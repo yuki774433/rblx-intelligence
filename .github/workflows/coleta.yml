@@ -1,0 +1,132 @@
+name: Coleta e publicação
+
+# O agendador do GitHub atrasa ou pula a maior parte dos horários. Por isso há duas engrenagens:
+#   1. cadeia: cada coleta agenda a próxima, que espera no ambiente "intervalo" sem ocupar máquina;
+#   2. cron a cada 10 minutos: religa a cadeia se ela parar. Se a última coleta é recente, sai em segundos.
+on:
+  schedule:
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      origem:
+        description: Deixe em manual
+        type: choice
+        options: [manual, cadeia]
+        default: manual
+      profunda:
+        description: Percorrer todos os termos de busca (mais lento)
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["server/**", "shared/**", "web/**", "package-lock.json", ".github/**"]
+
+permissions:
+  contents: write
+  actions: write
+  pages: write
+  id-token: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # O ambiente "intervalo" tem um temporizador de espera de 45 minutos nas configurações do repositório.
+  intervalo:
+    if: inputs.origem == 'cadeia'
+    runs-on: ubuntu-latest
+    environment: intervalo
+    steps:
+      - run: echo "Hora da próxima coleta"
+
+  vez:
+    needs: intervalo
+    if: always() && needs.intervalo.result != 'cancelled' && needs.intervalo.result != 'failure'
+    runs-on: ubuntu-latest
+    outputs:
+      coletar: ${{ steps.decide.outputs.coletar }}
+    steps:
+      - id: decide
+        run: |
+          last=$(gh api "repos/$GH_REPO/releases/tags/banco" --jq '[.assets[].created_at] | max // empty' 2>/dev/null || true)
+          minutes=$(( last_s = $(date -d "${last:-1970-01-01}" +%s), ($(date +%s) - last_s) / 60 ))
+          echo "Última coleta há $minutes min"
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "${{ inputs.origem }}" = manual ] || [ "$minutes" -ge 50 ]; then
+            echo "coletar=sim" >> "$GITHUB_OUTPUT"
+          fi
+
+  coletar:
+    needs: vez
+    if: always() && needs.vez.outputs.coletar == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    # Duas coletas ao mesmo tempo gravariam uma por cima da outra: a segunda espera a primeira.
+    concurrency:
+      group: coleta
+      cancel-in-progress: false
+    env:
+      NODE_OPTIONS: --disable-warning=ExperimentalWarning
+      CYCLE_MINUTES: 60
+      IMPORT_HISTORY: ${{ vars.IMPORT_HISTORY || 'on' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: Restaurar o banco
+        run: .github/scripts/banco.sh baixar
+
+      - name: Coletar no Roblox
+        run: node server/src/cli.ts collect ${{ inputs.profunda && '--deep' || '' }}
+
+      - name: Guardar o banco
+        run: |
+          node server/src/cli.ts backup --out data/copia.db
+          .github/scripts/banco.sh enviar
+
+      - name: Gerar o site
+        run: |
+          npm run build
+          node server/src/cli.ts export --out site --journal historico/diario.csv
+
+      - name: Anotar o dia no repositório
+        run: |
+          git add historico
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Registro diário"
+          git pull --rebase --quiet && git push --quiet
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  publicar:
+    needs: coletar
+    if: always() && needs.coletar.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
+
+  # Roda mesmo se a coleta falhar, para uma queda do Roblox não parar o relógio.
+  proxima:
+    needs: [vez, coletar]
+    if: always() && needs.vez.outputs.coletar == 'sim'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          # Sem o temporizador a cadeia viraria um laço sem pausa, então ela só anda com ele configurado.
+          timer=$(gh api "repos/$GH_REPO/environments/intervalo" --jq '[.protection_rules[]? | select(.type == "wait_timer") | .wait_timer] | max // 0' 2>/dev/null || echo 0)
+          if [ "${timer:-0}" -lt 30 ]; then
+            echo "::notice::Ambiente \"intervalo\" sem temporizador. A coleta depende só do agendador do GitHub."
+            exit 0
+          fi
+          waiting=$(gh api "repos/$GH_REPO/actions/workflows/coleta.yml/runs?status=waiting" --jq .total_count)
+          [ "$waiting" -gt 0 ] || gh workflow run coleta.yml -f origem=cadeia

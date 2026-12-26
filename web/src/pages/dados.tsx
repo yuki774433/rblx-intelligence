@@ -6,7 +6,8 @@ import { ago, dateTime, dec, int, short } from "../lib/format.ts";
 
 const METHOD: [string, string, string][] = [
   ["Crescimento 24 h", "calculated", "Divide os dias em blocos de 3 horas e compara cada bloco com o mesmo horário do dia anterior. Horas sem leitura saem dos dois lados. Exige 3 blocos em comum."],
-  ["Crescimento 7 e 30 dias", "calculated", "Mesma ideia contra a semana ou os 30 dias anteriores. Usa o histórico importado só enquanto a coleta própria não tem dias suficientes."],
+  ["Crescimento 7 e 30 dias", "calculated", "Mesma ideia contra a semana ou os 30 dias anteriores."],
+  ["Crescimento com histórico importado", "calculated", "Enquanto a coleta própria é curta, o 24 h compara ontem com anteontem e o 7 dias compara os mesmos dias da semana, só com dias de 12 ou mais leituras."],
   ["Visitas em 24 h", "calculated", "Diferença entre duas leituras do contador oficial de visitas, ajustada para 24 horas exatas."],
   ["Tempo por visita", "calculated", "Lei de Little: média de jogadores simultâneos × 1.440 ÷ visitas do dia. É a média por visita, não por pessoa."],
   ["Aceleração", "calculated", "Visitas em 24 h divididas pela média diária da vida inteira do jogo. Acima de 1, o jogo está melhor que a própria história."],
@@ -15,10 +16,11 @@ const METHOD: [string, string, string][] = [
   ["Saturação", "calculated", "30% público nos 3 maiores, 30% estreias que não vingam, 25% proporção de jogos novos, 15% jogos por jogador. Cada parte é a posição entre gêneros do mesmo nível."],
   ["Oportunidade", "calculated", "30% estreias que vingam, 25% público do jogo mediano e dos 10% melhores, 20% movimento, 15% abertura, 10% aprovação e tempo por visita. Gêneros com menos de 8 jogos ativos ficam sem nota."],
   ["Vencedores", "calculated", "Os 20% com mais jogadores dentro da própria faixa de idade: até 90 dias, até 1 ano, até 3 anos ou mais. Sem separar por idade, jogo velho pareceria causa de sucesso."],
+  ["Fatia do mercado", "calculated", "Público do grupo dividido pelo público de todos os jogos da mesma cesta no mesmo dia. Como todos são lidos juntos, a hora da leitura, o fim de semana e as férias se cancelam."],
   ["Ondas", "calculated", "Começam quando a parte de um gênero no mercado sobe 25% acima do piso de 14 dias e terminam quando ele devolve metade do ganho."],
 ];
 const LIMITS = [
-  "A base não tem todos os jogos do Roblox. Ela parte das listas oficiais, de mais de 200 buscas, das recomendações e dos outros jogos de cada criador. Jogos que ninguém joga quase não aparecem, então as taxas de sucesso são mais altas que as reais.",
+  "A base não tem todos os jogos do Roblox. Ela parte das listas oficiais, de mais de 200 buscas, das listas de 20 países e dos outros jogos de cada criador. Jogos que ninguém joga quase não aparecem, então as taxas de sucesso são mais altas que as reais.",
   "O Roblox não informa receita. A plataforma não estima faturamento.",
   "Jogos que saíram do ar antes de a coleta começar não entram em nenhum histórico.",
   "As mecânicas são as que o criador escreveu na descrição. Um jogo pode ter mecânicas que não cita.",

@@ -102,18 +102,19 @@ export const MIGRATIONS: string[] = [
     source      TEXT NOT NULL,
     universe_id INTEGER NOT NULL,
     day         INTEGER NOT NULL,
-    avg         REAL,
+    readings    INTEGER NOT NULL,
+    avg         REAL NOT NULL,
     min         INTEGER,
     max         INTEGER,
     visits      INTEGER,
     PRIMARY KEY (universe_id, day, source)
   ) WITHOUT ROWID;
-  CREATE TABLE import_log (
-    source      TEXT NOT NULL,
-    universe_id INTEGER NOT NULL,
-    fetched_at  INTEGER NOT NULL,
-    days        INTEGER NOT NULL,
-    PRIMARY KEY (source, universe_id)
+  CREATE TABLE imported_files (
+    source     TEXT NOT NULL,
+    day        INTEGER NOT NULL,
+    fetched_at INTEGER NOT NULL,
+    rows       INTEGER NOT NULL,
+    PRIMARY KEY (source, day)
   ) WITHOUT ROWID;
 
   CREATE TABLE tags (

@@ -102,11 +102,10 @@ test("faixas de leitura", () => {
 });
 
 test("CSV importado é lido pelo nome das colunas", () => {
-  const { parseHistoryCsv } = modules;
-  const rows = parseHistoryCsv("date,players_avg,players_low,players_high\n2026-01-02,100,50,180\n2026-01-03,,,\nlixo,1,2,3\n");
-  assert.equal(rows.length, 1);
-  assert.deepEqual({ ...rows[0], day: 0 }, { day: 0, avg: 100, min: 50, max: 180, visits: null });
-  assert.deepEqual(parseHistoryCsv("<html>erro</html>"), []);
+  const { parseRollup } = modules;
+  const rows = parseRollup("date,avg_ccu,universe_id,samples,peak_ccu,low_ccu\n2026-01-02,100.5,7,39,180,50\n2026-01-02,,8,1,,\nlixo,1,x,2,3,4\n");
+  assert.deepEqual(rows, [{ id: 7, readings: 39, avg: 100.5, min: 50, max: 180, visits: null }]);
+  assert.deepEqual(parseRollup("<html>erro</html>"), []);
 });
 
 test("links do Roblox em vários formatos", () => {

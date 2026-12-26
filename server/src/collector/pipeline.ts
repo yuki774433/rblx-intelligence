@@ -73,6 +73,9 @@ export class Collector {
     };
 
     try {
+      // Antes da descoberta: na primeira execução, traz também milhares de jogos já conhecidos.
+      if (config.importHistory) await step("histórico importado", 0, () => importHistory(this.store, this.http, startedAt, 200));
+
       const lastDiscovery = Number(this.db.getMeta("discovery_at") ?? 0);
       const wanted = options.discovery ?? "auto";
       const discovering = wanted !== "off" && (wanted !== "auto" || startedAt - lastDiscovery >= (config.discoveryMinutes - 5) * MINUTE);
@@ -85,13 +88,12 @@ export class Collector {
       if (discovering) {
         const custom = typeof wanted === "object" ? wanted : {};
         await step("descoberta", 0, () =>
-          discover(this.api, this.store, startedAt, { keywords: config.discoveryKeywords, pages: 2, recommendations: config.discoveryRecommendations, creators: config.discoveryCreators, ...custom }));
+          discover(this.api, this.store, startedAt, { keywords: config.discoveryKeywords, pages: 2, countries: config.discoveryCountries, creators: config.discoveryCreators, ...custom }));
         this.db.setMeta("discovery_at", String(startedAt));
       }
       const fresh = await step("novos jogos", 0, () => admitCandidates(this.api, this.store, startedAt, options.admit ?? 1500));
       await step("imagens", 0, () => refreshMedia(this.api, this.store, startedAt, 1200));
       await step("passes", 0, () => refreshPasses(this.api, this.store, startedAt, 60));
-      if (config.importHistory) await step("histórico importado", 0, () => this.importToday(startedAt));
       await step("resumos", undefined, () => {
         rollup(this.db, startedAt);
         prune(this.db, startedAt);
@@ -108,14 +110,6 @@ export class Collector {
     } finally {
       this.#busy = false;
     }
-  }
-
-  /** Respeita a cota diária da API de terceiros, contada por dia UTC. */
-  async importToday(now: number): Promise<number> {
-    const dayStart = now - (now % 86_400);
-    const used = this.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM import_log WHERE fetched_at >= ?", dayStart)!.n;
-    const budget = config.importDailyBudget - used;
-    return budget > 0 ? importHistory(this.db, this.http, now, Math.min(budget, 120)) : 0;
   }
 
   /** Acompanha um jogo pedido pela pessoa, mesmo que ele não passe no corte de público. */

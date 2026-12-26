@@ -29,10 +29,11 @@ export const config = {
   discoveryMinutes: int("DISCOVERY_MINUTES", 60),
   /** Consultas de busca por rodada de descoberta (há mais de 200 termos em rodízio). */
   discoveryKeywords: int("DISCOVERY_KEYWORDS", 30),
-  discoveryRecommendations: int("DISCOVERY_RECOMMENDATIONS", 40),
+  /** Países cuja página Charts é lida por rodada, em rodízio. */
+  discoveryCountries: int("DISCOVERY_COUNTRIES", 3),
   discoveryCreators: int("DISCOVERY_CREATORS", 20),
 
-  /** Intervalo mínimo entre pedidos ao mesmo host; sobe sozinho quando o Roblox responde 429. */
+  /** Intervalo mínimo entre pedidos ao mesmo endereço. A cota por minuto é descoberta em uso. */
   minRequestGapMs: int("ROBLOX_MIN_GAP_MS", 150),
   requestTimeoutMs: int("ROBLOX_TIMEOUT_MS", 15_000),
   /** Usado apenas nos testes, para apontar o cliente a um servidor simulado local. */
@@ -41,8 +42,7 @@ export const config = {
   rawRetentionDays: int("RAW_RETENTION_DAYS", 14),
   hourlyRetentionDays: int("HOURLY_RETENTION_DAYS", 120),
 
-  importHistory: text("IMPORT_HISTORY", "off") === "on",
-  importDailyBudget: int("IMPORT_DAILY_BUDGET", 400),
+  importHistory: text("IMPORT_HISTORY", "on") === "on",
 } as const;
 
 /**

@@ -83,9 +83,9 @@ export default function Genero({ tag }: { tag: string }) {
       )}
 
       {series && series.points.length >= 5 && (
-        <Panel title="Público do gênero ao longo do tempo" source="calculated" sub={`Soma diária de ${int(series.games)} jogos com histórico no período. Jogos que já sumiram do Roblox não aparecem.`}
-          table={{ head: ["Dia", "Jogadores"], rows: [...series.points].reverse().map(([t, v]) => [new Date(t * 1000).toLocaleDateString("pt-BR", { timeZone: "UTC" }), int(v)]) }}>
-          <TimeArea daily name="média de jogadores" points={series.points.map(([t, ccu]) => ({ t, ccu }))} height={240} />
+        <Panel title="Fatia do mercado ao longo do tempo" source="calculated" sub={`${int(series.games)} jogos do gênero divididos pelo público total de cada dia, com histórico importado. A fatia não sobe em fim de semana e férias, quando todos os jogos crescem juntos.`}
+          table={{ head: ["Dia", "Fatia"], rows: [...series.points].reverse().map(([t, v]) => [new Date(t * 1000).toLocaleDateString("pt-BR", { timeZone: "UTC" }), pct(v, 2)]) }}>
+          <TimeArea daily share name="do público" points={series.points.map(([t, ccu]) => ({ t, ccu }))} height={240} />
         </Panel>
       )}
 

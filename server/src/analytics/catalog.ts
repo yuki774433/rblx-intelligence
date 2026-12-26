@@ -1,3 +1,4 @@
+import { RELIABLE_READINGS } from "../collector/import-history.ts";
 import type { Db } from "../db/index.ts";
 import { DAY, HOUR } from "../config.ts";
 import { clamp, median, percentileRanker, round, roundOrNull } from "../../../shared/stats.ts";
@@ -42,10 +43,11 @@ function pairedBlocks(db: Db, hourNow: number, windowHours: number, shiftHours: 
 }
 
 function pairedDays(db: Db, table: "daily" | "imported_daily", lastDay: number, window: number, minDays: number): Map<number, Growth> {
+  const reliable = table === "imported_daily" ? `AND a.readings >= ${RELIABLE_READINGS} AND b.readings >= ${RELIABLE_READINGS}` : "";
   const rows = db.all<{ id: number } & Growth>(
     `SELECT a.universe_id AS id, SUM(a.avg) AS cur, SUM(b.avg) AS prev, COUNT(*) AS n
      FROM ${table} a JOIN ${table} b ON b.universe_id = a.universe_id AND b.day = a.day - ?2
-     WHERE a.day > ?1 - ?2 AND a.day <= ?1 AND a.avg IS NOT NULL AND b.avg IS NOT NULL
+     WHERE a.day > ?1 - ?2 AND a.day <= ?1 ${reliable}
      GROUP BY a.universe_id HAVING COUNT(*) >= ?3`,
     lastDay, window, minDays,
   );
@@ -85,7 +87,7 @@ function sparklines(db: Db, now: number): Map<number, number[]> {
     points.set(key, value);
   };
   const daily = new Map<number, Map<number, number>>();
-  for (const r of db.all<{ id: number; day: number; avg: number }>("SELECT universe_id AS id, day, COALESCE(avg, max) AS avg FROM imported_daily WHERE day > ?", day - 30)) push(daily, r.id, r.day, r.avg);
+  for (const r of db.all<{ id: number; day: number; avg: number }>(`SELECT universe_id AS id, day, avg FROM imported_daily WHERE day > ? AND readings >= ${RELIABLE_READINGS}`, day - 30)) push(daily, r.id, r.day, r.avg);
   for (const r of db.all<{ id: number; day: number; avg: number }>("SELECT universe_id AS id, day, avg FROM daily WHERE day > ? AND hours >= 6", day - 30)) push(daily, r.id, r.day, r.avg);
   for (const [id, points] of daily) {
     if (points.size >= 5) series.set(id, [...points].sort((a, b) => a[0] - b[0]).map((p) => Math.round(p[1])));
@@ -139,10 +141,12 @@ export function buildCatalog(db: Db, now: number): GameRow[] {
   const paired30 = pairedDays(db, "daily", today, 30, MIN_DAYS_30D);
   const importedLast = db.get<{ d: number | null }>("SELECT MAX(day) AS d FROM imported_daily")?.d ?? null;
   const importedFresh = importedLast != null && today - importedLast <= 4;
-  const imported7 = importedFresh ? pairedDays(db, "imported_daily", importedLast, 7, 5) : new Map<number, Growth>();
+  // Um dia inteiro contra o anterior, e a semana contra a anterior com 4 ou mais dias em comum.
+  const imported1 = importedFresh ? pairedDays(db, "imported_daily", importedLast, 1, 1) : new Map<number, Growth>();
+  const imported7 = importedFresh ? pairedDays(db, "imported_daily", importedLast, 7, 4) : new Map<number, Growth>();
   const imported30 = importedFresh ? pairedDays(db, "imported_daily", importedLast, 30, 20) : new Map<number, Growth>();
   const importedPeaks = new Map(
-    db.all<{ id: number; peak: number; day: number }>("SELECT universe_id AS id, MAX(COALESCE(max, avg)) AS peak, day FROM imported_daily GROUP BY universe_id").map((r) => [r.id, r]),
+    db.all<{ id: number; peak: number; day: number }>("SELECT universe_id AS id, MAX(max) AS peak, day FROM imported_daily GROUP BY universe_id").map((r) => [r.id, r]),
   );
   const ownDays = new Map(
     db.all<{ id: number; days: number; peak: number }>("SELECT universe_id AS id, COUNT(*) AS days, MAX(avg) AS peak FROM daily GROUP BY universe_id").map((r) => [r.id, r]),
@@ -173,6 +177,7 @@ export function buildCatalog(db: Db, now: number): GameRow[] {
     const v24 = perDay(visits24, g.id, 1);
     const vpd = g.visits != null && ageDays >= 1 ? g.visits / ageDays : null;
     const observedHours = g.lastAt ? (g.lastAt - g.firstSeen) / HOUR : 0;
+    const own24 = ratio(paired24.get(g.id));
     const own7 = ratio(paired7.get(g.id));
     const own30 = ratio(paired30.get(g.id));
     const imp = importedPeaks.get(g.id);
@@ -187,7 +192,7 @@ export function buildCatalog(db: Db, now: number): GameRow[] {
       importedPeak: imp ? Math.round(imp.peak) : null, importedPeakDay: imp?.day ?? null,
       ageDays: round(ageDays, 1),
       avg24: avg24 && enough ? Math.round(avg24.avg) : null,
-      g24: roundOrNull(ratio(paired24.get(g.id)), 4),
+      g24: roundOrNull(own24 ?? ratio(imported1.get(g.id)), 4),
       g7: roundOrNull(own7 ?? ratio(imported7.get(g.id)), 4),
       g30: roundOrNull(own30 ?? ratio(imported30.get(g.id)), 4),
       gFirst: g.ccu != null && g.firstPlaying && observedHours >= 0.5 ? round(g.ccu / g.firstPlaying - 1, 4) : null,
@@ -201,10 +206,11 @@ export function buildCatalog(db: Db, now: number): GameRow[] {
       spark: sparks.get(g.id) ?? null,
       firstSeen: g.firstSeen, lastAt: g.lastAt,
       historySource: imp ? "own+imported" : g.lastAt ? "own" : "none",
+      gImported: (own24 == null && imported1.has(g.id)) || (own7 == null && imported7.has(g.id)),
     };
   });
 
-  scoreMomentum(rows, paired24, paired7, imported7);
+  scoreMomentum(rows, (id) => paired24.get(id) ?? imported1.get(id), (id) => paired7.get(id) ?? imported7.get(id));
   for (const row of rows) {
     const own = ownDays.get(row.id);
     row.stage = stageOf(row, own?.days ?? 0, own?.peak ?? null);
@@ -217,13 +223,13 @@ export const MOMENTUM_WEIGHTS = { g7: 0.3, g24: 0.25, accel: 0.2, heat: 0.1, you
 /** Peso de um componente neutro (50) misturado sempre, para pouca evidência não gerar nota extrema. */
 const PRIOR_WEIGHT = 0.15;
 
-function scoreMomentum(rows: GameRow[], p24: Map<number, Growth>, p7: Map<number, Growth>, i7: Map<number, Growth>): void {
+function scoreMomentum(rows: GameRow[], day: (id: number) => Growth | undefined, week: (id: number) => Growth | undefined): void {
   const live = rows.filter((r) => (r.ccu ?? 0) >= 10);
   const heatRatio = (r: GameRow) => (r.vpd && r.ccu != null ? r.ccu / Math.max(r.vpd, 1) : null);
   const defined = (values: (number | null)[]) => values.filter((v): v is number => v != null);
   const rankHeat = percentileRanker(defined(live.map(heatRatio)));
-  const g24 = (r: GameRow) => damped(p24.get(r.id));
-  const g7 = (r: GameRow) => damped(p7.get(r.id) ?? i7.get(r.id));
+  const g24 = (r: GameRow) => damped(day(r.id));
+  const g7 = (r: GameRow) => damped(week(r.id));
   const rank24 = percentileRanker(defined(live.map(g24)));
   const rank7 = percentileRanker(defined(live.map(g7)));
   const rankAccel = percentileRanker(defined(live.map((r) => r.accel)));

@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from "node:path";
 import type { Analysis } from "./analytics/index.ts";
 import { aiReports, buildMeta, gameDetail } from "./analytics/index.ts";
-import { ROWATCHER } from "./collector/import-history.ts";
+import { TRACKER } from "./collector/import-history.ts";
 import { config, DAY, HOUR } from "./config.ts";
 import type { Db } from "./db/index.ts";
 import { logger } from "./log.ts";
@@ -23,11 +23,11 @@ function packHistory(db: Db, id: number, now: number, withHours: boolean): Packe
     h = [start, values];
   }
   const d = db.all<{ day: number; avg: number; min: number; max: number; visits: number | null }>("SELECT day, avg, min, max, visits FROM daily WHERE universe_id = ? ORDER BY day", id);
-  const i = db.all<{ day: number; avg: number; min: number | null; max: number | null; visits: number | null }>(
-    "SELECT day, COALESCE(avg, max) AS avg, min, max, visits FROM imported_daily WHERE universe_id = ? AND source = ? ORDER BY day", id, ROWATCHER.id);
+  const i = db.all<{ day: number; avg: number; min: number | null; max: number | null; visits: number | null; readings: number }>(
+    "SELECT day, avg, min, max, visits, readings FROM imported_daily WHERE universe_id = ? AND source = ? ORDER BY day", id, TRACKER.id);
   return {
     h, d: d.map((r) => [r.day, Math.round(r.avg), r.min, r.max, r.visits]),
-    i: i.length ? { source: ROWATCHER.label, url: ROWATCHER.gameUrl(id), points: i.map((r) => [r.day, Math.round(r.avg), r.min, r.max, r.visits]) } : null,
+    i: i.length ? { source: TRACKER.label, url: TRACKER.url, points: i.map((r) => [r.day, Math.round(r.avg), r.min, r.max, r.visits, r.readings]) } : null,
   };
 }
 

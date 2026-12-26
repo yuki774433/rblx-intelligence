@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import type { Analysis } from "./analytics/index.ts";
 import { analyze, analyzeInBackground, buildMeta } from "./analytics/index.ts";
 import { createApp } from "./api/app.ts";
+import { appendJournal, backup } from "./backup.ts";
 import { Collector, Scheduler } from "./collector/pipeline.ts";
 import { config } from "./config.ts";
 import { Db } from "./db/index.ts";
@@ -18,14 +19,16 @@ const HELP = `RBLX Intelligence ${version}
   serve     Site, API e coleta contínua no mesmo processo (use --no-collect para só servir)
   worker    Só a coleta contínua, sem site
   collect   Um ciclo de coleta e termina. --deep faz a primeira carga: busca todos os termos
+            (acontece sozinho quando a base está vazia)
   analyze   Recalcula as análises sem coletar
-  export    Gera o site estático em --out (padrão: site)
+  export    Gera o site estático em --out (padrão: site) e anota o dia em --journal
+  backup    Cópia conferida do banco em --out
   status    Resumo do banco
 `;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { "no-collect": { type: "boolean" }, deep: { type: "boolean" }, rounds: { type: "string" }, out: { type: "string" } },
+  options: { "no-collect": { type: "boolean" }, deep: { type: "boolean" }, rounds: { type: "string" }, out: { type: "string" }, journal: { type: "string" } },
 });
 
 async function serve(db: Db): Promise<void> {
@@ -69,7 +72,7 @@ async function serve(db: Db): Promise<void> {
 async function deepCollect(collector: Collector): Promise<void> {
   const rounds = Number(values.rounds ?? 6);
   for (let i = 1; i <= rounds; i++) {
-    const { fresh, notes } = await collector.cycle({ discovery: { keywords: 70, pages: 3, recommendations: 120, creators: 60 }, admit: 4000 });
+    const { fresh, notes } = await collector.cycle({ discovery: { keywords: 70, pages: 3, countries: 8, creators: 60 }, admit: 4000 });
     log.info(`Rodada ${i} de ${rounds}: ${fresh} jogos novos`, notes.length ? { notes } : undefined);
     if (fresh < 20 && i > 2) break;
   }
@@ -89,7 +92,7 @@ async function main(): Promise<void> {
       }
       case "collect": {
         const collector = new Collector(db);
-        if (values.deep) await deepCollect(collector);
+        if (values.deep || !db.get("SELECT 1 FROM games LIMIT 1")) await deepCollect(collector);
         else {
           const report = await collector.cycle();
           if (report.status === "failed") process.exitCode = 1;
@@ -99,8 +102,14 @@ async function main(): Promise<void> {
       case "analyze":
         analyze(db);
         break;
-      case "export":
-        exportSite(db, analyze(db), resolve(values.out ?? "site"), version);
+      case "export": {
+        const analysis = analyze(db);
+        exportSite(db, analysis, resolve(values.out ?? "site"), version);
+        if (values.journal) appendJournal(analysis, resolve(values.journal));
+        break;
+      }
+      case "backup":
+        backup(db, resolve(values.out ?? "data/copia.db"));
         break;
       case "status": {
         const { runs, sources: _sources, ...meta } = buildMeta(db, analyze(db), "live", version);

@@ -75,6 +75,7 @@ export function buildOverview(db: Db, rows: readonly GameRow[], trends: Trends, 
   const share = (from: number, to: number) => (total ? round(sum(ranked.slice(from, to).map((r) => r.ccu ?? 0)) / total, 4) : 0);
   const market = marketHourly(db, now);
   const long = sumDaily(panel, panel.games.keys());
+  const longDays = long.points.filter(([t]) => panel.reliable.has(t / DAY));
   const d1 = growth(rows, "g24");
   const d7 = growth(rows, "g7");
   const visits = rows.map((r) => r.visits24).filter((v) => v != null);
@@ -93,7 +94,7 @@ export function buildOverview(db: Db, rows: readonly GameRow[], trends: Trends, 
       genres: new Set(rows.map((r) => r.genre).filter(Boolean)).size,
     },
     market: market.points, marketPanel: market.panel,
-    marketLong: panel.imported > 0 || long.points.length >= 10 ? long.points.map(([t, ccu]) => ({ t, ccu })) : [], marketLongPanel: long.games,
+    marketLong: longDays.length >= 5 ? longDays.map(([t, ccu]) => ({ t, ccu })) : [], marketLongPanel: long.games,
     g24: d1.value, panel24: d1.panel, g7: d7.value, panel7: d7.panel,
     gainers: movers(rows, 1), losers: movers(rows, -1), emerging: trends.emerging.slice(0, 24),
     spikes: findSpikes(db, rows, now),

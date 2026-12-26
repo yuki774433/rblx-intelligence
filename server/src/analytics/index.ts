@@ -3,7 +3,7 @@ import type { Db } from "../db/index.ts";
 import { DAY, HOUR, MINUTE, TIERS, config } from "../config.ts";
 import { logger } from "../log.ts";
 import { classifyChanged } from "../classify/classifier.ts";
-import { ROWATCHER } from "../collector/import-history.ts";
+import { TRACKER } from "../collector/import-history.ts";
 import { familyOf } from "../../../shared/taxonomy.ts";
 import { median } from "../../../shared/stats.ts";
 import type { AiReport, ChangeEvent, GameDetail, GameHistory, GameRow, GenreStats, HistoryPoint, MarketReport, Meta, NamePattern, Overview, RunInfo, TagEvidence, Trends } from "../../../shared/types.ts";
@@ -121,7 +121,7 @@ export function buildMeta(db: Db, analysis: Analysis, mode: Meta["mode"], versio
       { id: "roblox-games", label: "Roblox Games API", url: "https://games.roblox.com", role: "Jogadores, visitas, favoritos, curtidas, datas, gênero oficial e tamanho do servidor", provenance: "verified" },
       { id: "roblox-charts", label: "Roblox Charts e busca", url: "https://www.roblox.com/charts", role: "Descoberta de jogos e posição nas listas oficiais", provenance: "verified" },
       { id: "roblox-thumbs", label: "Roblox Thumbnails API", url: "https://thumbnails.roblox.com", role: "Ícones e capas", provenance: "verified" },
-      ...(imported.n ? [{ id: ROWATCHER.id, label: ROWATCHER.label, url: "https://rowatcher.com", role: "Histórico diário anterior à nossa coleta", provenance: "imported" as const }] : []),
+      ...(imported.n ? [{ id: TRACKER.id, label: TRACKER.label, url: TRACKER.url, role: "Histórico diário de outubro de 2026 até a nossa coleta ficar completa. Projeto aberto que lê a mesma API do Roblox", provenance: "imported" as const }] : []),
     ],
     tiers: TIERS.map((t) => ({ tier: t.tier, label: t.label, everyMinutes: Math.max(t.minutes, cycle), games: tiers.get(t.tier)?.n ?? 0, overdue: tiers.get(t.tier)?.late ?? 0 })),
     runs: db.all<RunInfo>("SELECT id, kind, started_at AS startedAt, finished_at AS finishedAt, status, requests, errors, throttled, items, note FROM runs ORDER BY id DESC LIMIT 40"),
@@ -146,9 +146,9 @@ export function gameHistory(db: Db, id: number, range: Range, now: number): Game
     own = db.all<HistoryPoint>(`SELECT day * ${DAY} AS t, ROUND(avg) AS avg, min, max, visits, favorites FROM daily WHERE universe_id = ? AND day >= ? ORDER BY day`, id, Math.floor(since / DAY));
   }
   const points = days < 7 ? [] : db.all<HistoryPoint>(
-    `SELECT day * ${DAY} AS t, COALESCE(avg, max) AS avg, min, max, visits FROM imported_daily WHERE universe_id = ? AND source = ? AND day >= ? ORDER BY day`, id, ROWATCHER.id, Math.floor(since / DAY),
+    `SELECT day * ${DAY} AS t, ROUND(avg) AS avg, min, max, visits, readings FROM imported_daily WHERE universe_id = ? AND source = ? AND day >= ? ORDER BY day`, id, TRACKER.id, Math.floor(since / DAY),
   );
-  return { id, range, resolution, own, imported: points.length ? { source: ROWATCHER.label, url: ROWATCHER.gameUrl(id), points } : null };
+  return { id, range, resolution, own, imported: points.length ? { source: TRACKER.label, url: TRACKER.url, points } : null };
 }
 
 /** Perfil por hora do dia (UTC), em relação à média do próprio jogo. Exige 3 dias quase completos. */
