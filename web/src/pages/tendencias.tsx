@@ -1,0 +1,201 @@
+import { ChevronDown } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { GameRow, NamePattern, TagMove, Trends } from "../../../shared/types.ts";
+import { TimeArea } from "../charts/game-charts.tsx";
+import { BarList, Delta, Empty, GameLink, Loading, Panel, Score, Spark, StageTag, Tabs } from "../components/ui.tsx";
+import { useCatalog, useTrends } from "../lib/data.ts";
+import { age, date, dateUtc, dec, int, month, pct, short, signed } from "../lib/format.ts";
+import { explore, href } from "../lib/state.ts";
+import { Columns, GameTable } from "./genero.tsx";
+
+export default function Tendencias() {
+  const { data, error } = useTrends();
+  const { data: catalog } = useCatalog();
+  if (!data || !catalog) return <Loading error={error} />;
+  const pick = (ids: number[]) => ids.flatMap((id) => catalog.byId.get(id) ?? []);
+  return (
+    <>
+      <div className="headline slim">
+        <h1>Tendências</h1>
+        <p>O que está nascendo, o que está subindo e quanto tempo costuma durar.</p>
+      </div>
+      <Emerging rows={pick(data.emerging)} />
+      <Patterns patterns={data.patterns} pick={pick} />
+      <Moves moves={data.moves} />
+      <Series trends={data} />
+      <Episodes trends={data} />
+      <Durability trends={data} />
+      <Waves trends={data} />
+    </>
+  );
+}
+
+function Emerging({ rows }: { rows: GameRow[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <Panel title="Emergentes antes do grande público" source="calculated" sub="De 30 a 8 mil jogadores, tração a partir de 60 e até 150 dias de vida. Jogos mais velhos só entram com crescimento de 35% e visitas a 1,5x do próprio normal.">
+      {rows.length ? (
+        <>
+          <div className="scroll"><table>
+            <thead><tr><th>Jogo</th><th className="num">Jogando</th><th className="num">Tendência</th><th className="num">Tração</th><th className="num">Visitas por dia</th><th className="num">Idade</th><th>Fase</th><th>Histórico</th></tr></thead>
+            <tbody>{rows.slice(0, all ? undefined : 15).map((r) => <tr key={r.id}><td><GameLink game={r} /></td><td className="num"><b>{int(r.ccu)}</b></td><td className="num"><Delta value={r.g7 ?? r.g24} empty="Aguardando" /></td><td className="num"><Score value={r.momentum} tone="heat" /></td><td className="num">{short(r.visits24 ?? r.vpd)}</td><td className="num">{age(r.ageDays)}</td><td><StageTag stage={r.stage} /></td><td><Spark values={r.spark} /></td></tr>)}</tbody>
+          </table></div>
+          {rows.length > 15 && <button className="link" onClick={() => setAll(!all)}>{all ? "Mostrar menos" : `Mostrar os ${rows.length}`}</button>}
+        </>
+      ) : <Empty title="Nenhum jogo passou no corte nesta leitura" />}
+    </Panel>
+  );
+}
+
+const PHASE: Record<NamePattern["phase"], { label: string; help: string }> = {
+  surgindo: { label: "Surgindo", help: "Quase todos os jogos têm menos de 75 dias, e a criação está subindo" },
+  acelerando: { label: "Acelerando", help: "Boa parte dos jogos nasceu nos últimos 60 dias" },
+  lotado: { label: "Lotado", help: "25 ou mais jogos, com um líder dominante ou criação em queda" },
+  esfriando: { label: "Esfriando", help: "Poucos jogos novos nos últimos 60 dias" },
+};
+
+function Patterns({ patterns, pick }: { patterns: NamePattern[]; pick: (ids: number[]) => GameRow[] }) {
+  const [phase, setPhase] = useState<"todos" | NamePattern["phase"]>("todos");
+  const [open, setOpen] = useState<string | null>(null);
+  const list = patterns.filter((p) => phase === "todos" || p.phase === phase);
+  return (
+    <Panel title="Fórmulas que estão sendo copiadas" source="calculated"
+      sub="Trechos de nome usados por quatro ou mais criadores diferentes em jogos recentes. Mostra nichos novos antes de eles ganharem um gênero."
+      actions={<Tabs label="Fase" value={phase} onChange={setPhase} options={[["todos", "Todas"], ["surgindo", "Surgindo"], ["acelerando", "Acelerando"], ["lotado", "Lotadas"], ["esfriando", "Esfriando"]]} />}>
+      {list.length ? (
+        <ul className="patterns">
+          {list.slice(0, 30).map((p) => {
+            const shown = open === p.pattern;
+            return (
+              <li key={p.pattern} className={shown ? "open" : ""}>
+                <button aria-expanded={shown} onClick={() => setOpen(shown ? null : p.pattern)}>
+                  <span className="pattern-name">“{p.pattern}” <span className={`phase p-${p.phase}`} title={PHASE[p.phase].help}>{PHASE[p.phase].label}</span></span>
+                  <span className="pattern-facts">{int(p.games)} jogos, {short(p.ccu)} jogando, {pct(p.newShare)} com menos de 120 dias</span>
+                  <MiniColumns months={p.byMonth} />
+                  <ChevronDown size={18} className={shown ? "" : "shut"} aria-hidden />
+                </button>
+                {shown && (
+                  <div className="pattern-body">
+                    <p>Primeiro jogo ainda ativo criado em {date(p.firstCreated)}. O líder fica com {pct(p.leaderShare)} do público. O jogo mediano tem {int(p.medianCcu)} jogadores. O padrão aparece {dec(p.lift)}x mais entre jogos novos que no resto da base.</p>
+                    <Columns months={p.byMonth} height={80} />
+                    <GameTable rows={pick(p.top)} />
+                    <button className="link" onClick={() => explore({ q: p.pattern })}>Ver todos no explorador</button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : <Empty title="Nenhuma fórmula nesta fase" />}
+    </Panel>
+  );
+}
+
+function MiniColumns({ months }: { months: { m: string; n: number }[] }) {
+  const top = Math.max(...months.map((m) => m.n), 1);
+  return <span className="mini" title={`Jogos criados por mês, de ${month(months[0]!.m)} a ${month(months.at(-1)!.m)}`}>{months.map((m) => <i key={m.m} style={{ height: `${Math.max(m.n ? 12 : 4, (m.n / top) * 100)}%`, opacity: m.n ? 1 : 0.35 }} />)}</span>;
+}
+
+function Moves({ moves }: { moves: TagMove[] }) {
+  const [kind, setKind] = useState<TagMove["kind"]>("genre");
+  const list = moves.filter((m) => m.kind === kind);
+  const trend = (m: TagMove) => m.g7 ?? m.g24;
+  const ready = list.some((m) => trend(m) != null);
+  const ranked = ready
+    ? list.filter((m) => trend(m) != null && m.panel >= 5).sort((a, b) => trend(b)! - trend(a)!)
+    : list.filter((m) => m.novelty != null && m.new90 >= 3).sort((a, b) => b.novelty! - a.novelty!);
+  const rows = ready && ranked.length > 20 ? [...ranked.slice(0, 10), ...ranked.slice(-10)] : ranked.slice(0, 16);
+  const link = (m: TagMove) => (m.kind === "genre" ? href("genero", m.tag) : undefined);
+  return (
+    <Panel title={ready ? "O que sobe e o que desce" : "Onde os jogos novos pesam mais"} source="calculated"
+      sub={ready
+        ? "Variação do público na mesma cesta de jogos, para descoberta de jogos antigos não parecer crescimento."
+        : "Enquanto não há dois dias de leitura, a comparação usa a idade dos jogos: parte do público em jogos com menos de 90 dias, dividida pela mesma parte no mercado inteiro."}
+      actions={<Tabs label="Grupo" value={kind} onChange={setKind} options={[["genre", "Subgêneros"], ["theme", "Temas"], ["mechanic", "Mecânicas"]]} />}
+      table={{ head: ["Grupo", "Jogos", "Jogadores", "24 h", "7 dias", "Peso dos novos", "Estreias que vingam"], rows: list.map((m) => [m.label, int(m.games), int(m.ccu), signed(m.g24), signed(m.g7), m.novelty == null ? "sem dado" : `${dec(m.novelty)}x`, pct(m.entrantSuccess)]) }}>
+      {rows.length ? (
+        <BarList diverging={ready} format={(v) => (ready ? signed(v) : `${dec(v)}x`)} rows={rows.map((m) => ({
+          key: m.tag, label: m.label, value: ready ? trend(m)! : m.novelty!, href: link(m), note: `${int(m.games)} jogos, ${short(m.ccu)} jogando`,
+        }))} />
+      ) : <Empty title="Sem grupos suficientes para comparar" />}
+    </Panel>
+  );
+}
+
+function Series({ trends }: { trends: Trends }) {
+  const best = useMemo(() => [...trends.tagSeries].sort((a, b) => (b.points.at(-1)?.[1] ?? 0) - (a.points.at(-1)?.[1] ?? 0)), [trends]);
+  const [tag, setTag] = useState(best[0]?.tag ?? "");
+  const current = best.find((s) => s.tag === tag) ?? best[0];
+  if (!current) return null;
+  return (
+    <Panel title="Linha do tempo de um gênero ou tema" source="calculated" sub={`Média diária de ${int(current.games)} jogos com histórico no período.`}
+      actions={<select id="t-serie" aria-label="Gênero ou tema" value={current.tag} onChange={(e) => setTag(e.target.value)}>{best.map((s) => <option key={s.tag} value={s.tag}>{s.label}</option>)}</select>}
+      table={{ head: ["Dia", "Jogadores"], rows: [...current.points].reverse().map(([t, v]) => [dateUtc(t), int(v)]) }}>
+      <TimeArea daily name={`jogando ${current.label}`} points={current.points.map(([t, ccu]) => ({ t, ccu }))} height={280} />
+    </Panel>
+  );
+}
+
+function Episodes({ trends }: { trends: Trends }) {
+  const list = trends.episodes.slice(0, 24);
+  if (!list.length) {
+    return (
+      <Panel title="Ondas e quanto duraram" source="calculated" sub="Uma onda começa quando a parte de um gênero no mercado sobe 25% e termina quando ele devolve metade do ganho.">
+        <Empty title="São precisos 21 dias de histórico">O registro já começou. As primeiras ondas aparecem aqui quando a coleta completar três semanas.</Empty>
+      </Panel>
+    );
+  }
+  const from = Math.min(...list.map((e) => e.started));
+  const to = trends.generatedAt;
+  const x = (t: number) => `${((t - from) / (to - from)) * 100}%`;
+  return (
+    <Panel title="Ondas e quanto duraram" source="calculated" sub="Uma onda começa quando a parte de um gênero ou tema no mercado sobe 25% e termina quando ele devolve metade do ganho."
+      table={{ head: ["Grupo", "Começo", "Auge", "Fim", "Dias", "Ganho no auge"], rows: list.map((e) => [e.label, dateUtc(e.started), dateUtc(e.peakDay), e.ended ? dateUtc(e.ended) : "Em curso", e.days, signed(e.peakGrowth)]) }}>
+      <ul className="gantt">
+        {list.map((e) => (
+          <li key={e.tag + e.started} title={`${dateUtc(e.started)} a ${e.ended ? dateUtc(e.ended) : "hoje"}`}>
+            <span>{e.label}</span>
+            <span className="gantt-track"><i className={e.ended ? "" : "live"} style={{ left: x(e.started), width: `calc(${x(e.ended ?? to)} - ${x(e.started)})` }} /><u style={{ left: x(e.peakDay) }} /></span>
+            <b>{e.days} dias{e.ended ? "" : " até agora"}</b><small>{signed(e.peakGrowth)}</small>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function Durability({ trends }: { trends: Trends }) {
+  const list = trends.lifetimes.filter((l) => l.durability != null && l.medianAgeTop != null).sort((a, b) => b.durability! - a.durability!);
+  const half = list.some((l) => l.medianDaysAboveHalf != null);
+  const rows = list.length > 24 ? [...list.slice(0, 12), ...list.slice(-12)] : list;
+  return (
+    <Panel title="Gêneros que duram e gêneros de moda" source="calculated"
+      sub={`Parte do público em jogos com mais de 1 ano. Perto de 100%, o gênero sustenta jogos antigos; perto de 0%, vive de novidades.${list.length > 24 ? " Os 12 maiores e os 12 menores." : ""}`}
+      table={{ head: ["Gênero", "Público em jogos de 1 ano ou mais", "Idade mediana dos 10 maiores", "Dias acima de metade do pico"], rows: list.map((l) => [l.label, pct(l.durability), age(l.medianAgeTop), l.medianDaysAboveHalf == null ? "sem dado" : `${l.medianDaysAboveHalf} (${l.finished} jogos)`]) }}>
+      <BarList max={1} format={(v) => pct(v)} rows={rows.map((l) => ({
+        key: l.tag, label: l.label, value: l.durability!, href: href("genero", l.tag),
+        note: half && l.medianDaysAboveHalf != null ? `metade do pico por ${l.medianDaysAboveHalf} dias` : `10 maiores têm ${age(l.medianAgeTop)}`,
+      }))} />
+    </Panel>
+  );
+}
+
+function Waves({ trends }: { trends: Trends }) {
+  const rows = useMemo(() => trends.creationWaves.map((w) => ({ ...w, total: w.months.reduce((s, m) => s + m.n, 0) })).filter((w) => w.total >= 12).sort((a, b) => b.total - a.total).slice(0, 26), [trends]);
+  if (!rows.length) return null;
+  const months = rows[0]!.months.map((m) => m.m);
+  return (
+    <Panel title="Quando cada gênero foi inundado" source="verified" fold="open" sub="Parte dos jogos ativos de cada gênero criada em cada mês. Conta só quem ainda tem público, então meses antigos aparecem menores do que foram."
+      table={{ head: ["Gênero", ...months.map(month)], rows: rows.map((r) => [r.label, ...r.months.map((m) => m.n)]) }}>
+      <div className="scroll">
+        <div className="heat" style={{ gridTemplateColumns: `minmax(132px, 1.6fr) repeat(${months.length}, minmax(30px, 1fr))` }}>
+          <span />{months.map((m) => <em key={m}>{month(m)}</em>)}
+          {rows.map((r) => {
+            const top = Math.max(...r.months.map((m) => m.n));
+            return [<a key={r.tag} href={href("genero", r.tag)}>{r.label}</a>, ...r.months.map((m) => <i key={r.tag + m.m} title={`${r.label}, ${month(m.m)}: ${m.n} jogos`} style={{ background: m.n ? `color-mix(in oklab, #84b9f3 ${Math.round((m.n / top) * 100)}%, #16263a)` : undefined }}>{m.n === top ? m.n : ""}</i>)];
+          })}
+        </div>
+      </div>
+    </Panel>
+  );
+}

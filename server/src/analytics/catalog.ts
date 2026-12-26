@@ -27,16 +27,16 @@ interface DbGame {
 interface Growth { cur: number; prev: number; n: number }
 
 function pairedBlocks(db: Db, hourNow: number, windowHours: number, shiftHours: number, minBlocks: number): Map<number, Growth> {
-  const shift = shiftHours / BLOCK_HOURS;
+  // Blocos contados de agora para trás: o bloco 0 são sempre as últimas 3 horas, nunca um pedaço.
   const rows = db.all<{ id: number } & Growth>(
     `WITH blocks AS (
-       SELECT universe_id, hour / ${BLOCK_HOURS} AS block, SUM(avg * n) / SUM(n) AS avg
-       FROM hourly WHERE hour > ?1 - ?2 - ?3 GROUP BY universe_id, hour / ${BLOCK_HOURS}
+       SELECT universe_id, (?1 - hour) / ${BLOCK_HOURS} AS block, SUM(avg * n) / SUM(n) AS avg
+       FROM hourly WHERE hour > ?1 - ?2 - ?3 AND hour <= ?1 GROUP BY universe_id, (?1 - hour) / ${BLOCK_HOURS}
      )
      SELECT a.universe_id AS id, SUM(a.avg) AS cur, SUM(b.avg) AS prev, COUNT(*) AS n
-     FROM blocks a JOIN blocks b ON b.universe_id = a.universe_id AND b.block = a.block - ?4
-     WHERE a.block > (?1 - ?2) / ${BLOCK_HOURS} GROUP BY a.universe_id HAVING COUNT(*) >= ?5`,
-    hourNow, windowHours, shiftHours, shift, minBlocks,
+     FROM blocks a JOIN blocks b ON b.universe_id = a.universe_id AND b.block = a.block + ?3 / ${BLOCK_HOURS}
+     WHERE a.block < ?2 / ${BLOCK_HOURS} GROUP BY a.universe_id HAVING COUNT(*) >= ?4`,
+    hourNow, windowHours, shiftHours, minBlocks,
   );
   return new Map(rows.map((r) => [r.id, r]));
 }

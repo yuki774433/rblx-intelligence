@@ -1,0 +1,201 @@
+import { Bookmark, BookmarkCheck, ExternalLink, Scale, X } from "lucide-react";
+import { useState } from "react";
+import { tagLabel } from "../../../shared/taxonomy.ts";
+import type { GameDetail, Insight } from "../../../shared/types.ts";
+import { HistoryChart } from "../charts/game-charts.tsx";
+import { useCatalog, useDetail, useHistories } from "../lib/data.ts";
+import { age, ago, date, dateTime, dateUtc, dec, int, pct, short } from "../lib/format.ts";
+import { closeGame, compareList, explore, MAX_COMPARE, toggle, watchlist } from "../lib/state.ts";
+import { Dialog } from "./dialog.tsx";
+import { Delta, Empty, GameLink, GenreLink, Icon, Loading, Score, Source, StageTag, Stat, Tabs, gameTitle } from "./ui.tsx";
+
+type Tab = "resumo" | "porque" | "rivais" | "registro";
+const RANGES: [string, string][] = [["24h", "24 h"], ["7d", "7 dias"], ["30d", "30 dias"], ["90d", "90 dias"], ["1a", "1 ano"], ["tudo", "Tudo"]];
+
+export default function GameModal({ id }: { id: number }) {
+  const { data, error } = useDetail(id);
+  return (
+    <Dialog key={id} label={data ? data.row.name : "Jogo"} className="game-modal" onClose={closeGame}>
+      <button className="close" onClick={closeGame} aria-label="Fechar"><X size={20} /></button>
+      {data ? <Content detail={data} /> : <Loading error={error} />}
+    </Dialog>
+  );
+}
+
+function Content({ detail }: { detail: GameDetail }) {
+  const { row, thumbs } = detail;
+  const [tab, setTab] = useState<Tab>("resumo");
+  const [cover, setCover] = useState(0);
+  const watching = watchlist.use().includes(row.id);
+  const comparing = compareList.use().includes(row.id);
+  const full = compareList.use().length >= MAX_COMPARE;
+  return (
+    <>
+      <div className="hero">
+        {thumbs[cover] && <img className="cover" src={thumbs[cover]} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}
+        <div className="hero-text">
+          <Icon game={row} size={84} />
+          <div>
+            <h1>{gameTitle(row.name)}</h1>
+            <p>
+              <button className="link" onClick={() => explore({ creator: row.creatorId })}>{row.creator}</button>
+              {row.verified && " (verificado)"} · {row.creatorType === "Group" ? "grupo" : "usuário"} · <StageTag stage={row.stage} />
+            </p>
+          </div>
+        </div>
+        {thumbs.length > 1 && (
+          <div className="dots">{thumbs.map((t, i) => <button key={t} aria-label={`Imagem ${i + 1}`} aria-pressed={i === cover} onClick={() => setCover(i)} />)}</div>
+        )}
+      </div>
+      <div className="modal-actions">
+        <a className="primary" href={`https://www.roblox.com/games/${row.placeId}`} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden /> Abrir no Roblox</a>
+        <button aria-pressed={watching} onClick={() => toggle(watchlist, row.id)}>{watching ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />} {watching ? "Na sua lista" : "Acompanhar"}</button>
+        <button aria-pressed={comparing} disabled={!comparing && full} title={!comparing && full ? `Máximo de ${MAX_COMPARE} jogos` : undefined} onClick={() => toggle(compareList, row.id, MAX_COMPARE)}><Scale size={16} aria-hidden /> {comparing ? "Na comparação" : "Comparar"}</button>
+        <Tabs label="Seções" value={tab} onChange={setTab} options={[["resumo", "Resumo"], ["porque", "Por que funciona"], ["rivais", "Concorrentes"], ["registro", "Registro"]]} />
+      </div>
+      <div className="modal-body">
+        {tab === "resumo" && <Summary detail={detail} />}
+        {tab === "porque" && <Why detail={detail} />}
+        {tab === "rivais" && <Rivals detail={detail} />}
+        {tab === "registro" && <Log detail={detail} />}
+      </div>
+    </>
+  );
+}
+
+function Summary({ detail }: { detail: GameDetail }) {
+  const { row, passes, genreRank } = detail;
+  const [range, setRange] = useState(row.historySource === "own+imported" ? "90d" : "7d");
+  const [metric, setMetric] = useState<"ccu" | "visits">("ccu");
+  const { data, error, isPlaceholderData } = useHistories([row.id], range);
+  const history = data?.[0];
+  const points = (history?.own.length ?? 0) + (history?.imported?.points.length ?? 0);
+  return (
+    <>
+      <dl className="stats six">
+        <Stat label="Jogando agora" value={int(row.ccu)} note={`Lido ${ago(row.lastAt)}`} />
+        <Stat label="24 horas" value={<Delta value={row.g24} empty="Aguardando" />} note={row.g24 == null ? row.gFirst != null ? <>{<Delta value={row.gFirst} />} em {dec(row.gFirstHours)} h</> : "Precisa de 2 dias de leitura" : `Média de ${int(row.avg24)}`} />
+        <Stat label="7 dias" value={<Delta value={row.g7} empty="Aguardando" />} note={row.g7 == null ? "Precisa de 8 dias de leitura" : "Contra a semana anterior"} />
+        <Stat label="Maior pico visto" value={short(row.peak)} note={row.importedPeak && row.importedPeak > (row.peak ?? 0) ? `Importado: ${short(row.importedPeak)} em ${dateUtc(row.importedPeakDay! * 86_400)}` : dateTime(row.peakAt)} />
+        <Stat label="Visitas" value={short(row.visits)} note={row.visits24 != null ? `+${short(row.visits24)} em 24 h` : `${short(row.vpd)} por dia desde a criação`} />
+        <Stat label="Aprovação" value={row.likePct == null ? "sem dado" : `${dec(row.likePct)}%`} note={`${short(row.up)} curtidas, ${short(row.down)} não`} />
+      </dl>
+
+      <div className="chart-head">
+        <Tabs label="Métrica" value={metric} onChange={setMetric} options={[["ccu", "Jogadores"], ["visits", "Visitas por dia"]]} />
+        <Tabs label="Período" value={range} onChange={setRange} options={RANGES} />
+      </div>
+      {error ? <Loading error={error} /> : !history ? <Loading /> : points < 2
+        ? <Empty title="O histórico deste jogo está começando">Primeira leitura em {dateTime(row.firstSeen)}. O gráfico aparece a partir da segunda.</Empty>
+        : <HistoryChart history={history} metric={metric} busy={isPlaceholderData} />}
+      <p className="credit">
+        <Source of="verified" /> Linha azul: leituras da nossa coleta desde {date(row.firstSeen)}.
+        {history?.imported && <> <Source of="imported" /> Linha cinza: média diária do <a href={history.imported.url} target="_blank" rel="noreferrer">{history.imported.source}</a>.</>}
+      </p>
+
+      <div className="two">
+        <div>
+          <h3>Sobre o jogo</h3>
+          <Description text={detail.description} />
+        </div>
+        <dl className="facts">
+          <div><dt>Gênero <Source of="calculated" /></dt><dd>{row.genre ? <GenreLink tag={row.genre} /> : "Sem classificação"} {genreRank && genreRank.total > 1 && <small>nº {genreRank.rank} de {genreRank.total}</small>}</dd></div>
+          <div><dt>Gênero no Roblox</dt><dd>{[row.og1, row.og2].filter(Boolean).join(" / ") || "Não informado"}</dd></div>
+          <div><dt>Criado</dt><dd>{date(row.created)} ({age(row.ageDays)})</dd></div>
+          <div><dt>Última atualização</dt><dd>{date(row.updated)} ({ago(row.updated)})</dd></div>
+          <div><dt>Favoritos</dt><dd>{int(row.favorites)}</dd></div>
+          <div><dt>Jogadores por servidor</dt><dd>{int(row.maxPlayers)}</dd></div>
+          <div><dt>Acesso</dt><dd>{row.price ? `${int(row.price)} Robux` : "Grátis"}</dd></div>
+          <div><dt>Passes à venda</dt><dd>{passes ? passes.count === 0 ? "Nenhum" : `${passes.count >= 100 ? "100 ou mais" : passes.count}${passes.median != null ? `, mediana de ${int(passes.median)} Robux` : ""}` : "Ainda não lido"}</dd></div>
+          <div><dt>Tempo por visita <Source of="calculated" note="Jogadores simultâneos médios × 1.440 ÷ visitas do dia (Lei de Little)." /></dt><dd>{row.session == null ? "Precisa de 24 h de leitura" : `cerca de ${dec(row.session, 0)} min`}</dd></div>
+          <div><dt>Tração <Source of="calculated" /></dt><dd><Score value={row.momentum} tone="heat" /></dd></div>
+        </dl>
+      </div>
+    </>
+  );
+}
+
+function Description({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return <p className="quiet">O criador não escreveu uma descrição.</p>;
+  const long = text.length > 420;
+  return (
+    <>
+      <p className="description">{long && !open ? `${text.slice(0, 400).trimEnd()}…` : text}</p>
+      {long && <button className="link" onClick={() => setOpen(!open)}>{open ? "Mostrar menos" : "Ler tudo"}</button>}
+    </>
+  );
+}
+
+const KIND: Record<Insight["kind"], string> = { forca: "Pontos fortes", risco: "Riscos", contexto: "Contexto", hipotese: "Hipóteses para testar" };
+
+function Why({ detail }: { detail: GameDetail }) {
+  const groups = (["forca", "risco", "contexto", "hipotese"] as const).map((k) => [k, detail.insights.filter((i) => i.kind === k)] as const).filter(([, l]) => l.length);
+  return (
+    <>
+      <p className="lead">Comparação automática com jogos do mesmo gênero. Mostra associação entre números, não prova a causa do sucesso.</p>
+      {!groups.length && <Empty title="Ainda não há o que comparar">Faltam jogos parecidos ou histórico para este jogo.</Empty>}
+      <div className="why">
+        {groups.map(([kind, list]) => (
+          <section key={kind} className={`why-${kind}`}>
+            <h3>{KIND[kind]}</h3>
+            {list.map((i) => <article key={i.title}><h4>{i.title} <Source of={i.provenance} /></h4><p>{i.detail}</p></article>)}
+          </section>
+        ))}
+      </div>
+      <h3>Como foi classificado</h3>
+      <p className="quiet">Etiquetas saem do nome, da descrição e do gênero oficial. Uma mecânica listada foi mencionada pelo criador; ninguém jogou para conferir.</p>
+      <div className="scroll">
+        <table className="evidence">
+          <thead><tr><th>Etiqueta</th><th>Tipo</th><th>Evidência</th></tr></thead>
+          <tbody>{detail.tags.map((t) => <tr key={t.kind + t.tag}><td>{tagLabel(t.tag)}</td><td>{{ genre: "Gênero", theme: "Tema", mechanic: "Mecânica" }[t.kind]}</td><td>{t.evidence}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function Rivals({ detail }: { detail: GameDetail }) {
+  const { data } = useCatalog();
+  const list = (ids: number[]) => ids.flatMap((id) => data?.byId.get(id) ?? []);
+  const block = (title: string, ids: number[], empty: string) => (
+    <section>
+      <h3>{title}</h3>
+      {ids.length === 0 ? <p className="quiet">{empty}</p> : (
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Jogo</th><th className="num">Jogando</th><th className="num">Tendência</th><th className="num">Aprovação</th><th className="num">Idade</th></tr></thead>
+            <tbody>{list(ids).map((g) => <tr key={g.id}><td><GameLink game={g} /></td><td className="num">{int(g.ccu)}</td><td className="num"><Delta value={g.g7 ?? g.g24} /></td><td className="num">{g.likePct == null ? "sem dado" : pct(g.likePct / 100)}</td><td className="num">{age(g.ageDays)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+  return <>{block("Mais parecidos", detail.similar, "Nenhum jogo parecido na base.")}{block("Outros jogos do mesmo criador", detail.sameCreator, "Nenhum outro jogo deste criador na base.")}</>;
+}
+
+const FIELD: Record<string, string> = { nome: "Mudou de nome", genero: "Mudou de gênero no Roblox", servidor: "Mudou o tamanho do servidor", preco: "Mudou o preço de acesso", atualizacao: "Publicou atualização" };
+
+function Log({ detail }: { detail: GameDetail }) {
+  return (
+    <>
+      <section>
+        <h3>Listas oficiais do Roblox</h3>
+        {detail.chartHistory.length === 0 ? <p className="quiet">Não apareceu em nenhuma lista desde que é acompanhado.</p> : (
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Lista</th><th className="num">Melhor posição</th><th className="num">Última posição</th><th className="num">Visto por último</th></tr></thead>
+              <tbody>{detail.chartHistory.map((c) => <tr key={c.sort}><td>{c.label}</td><td className="num">{c.bestRank}º</td><td className="num">{c.lastRank}º</td><td className="num">{ago(c.lastSeen)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section>
+        <h3>Mudanças percebidas pela coleta</h3>
+        {detail.changes.length === 0 ? <p className="quiet">Nenhuma mudança desde {date(detail.row.firstSeen)}.</p> : (
+          <ol className="log">{detail.changes.map((c, i) => <li key={i}><time>{dateTime(c.t)}</time><span><b>{FIELD[c.field] ?? c.field}</b>{c.field !== "atualizacao" && <> de “{c.from ?? "vazio"}” para “{c.to ?? "vazio"}”</>}</span></li>)}</ol>
+        )}
+      </section>
+    </>
+  );
+}

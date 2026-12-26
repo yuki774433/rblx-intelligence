@@ -1,0 +1,148 @@
+import { useMemo, useState } from "react";
+import type { GameRow, GenreStats, Overview } from "../../../shared/types.ts";
+import { AgeScatter, TimeArea } from "../charts/game-charts.tsx";
+import { BarList, Delta, Empty, GameLink, Loading, Panel, Score, Spark, SplitBar, Tabs, gameTitle, Icon } from "../components/ui.tsx";
+import { OpportunityCard } from "../components/opportunity.tsx";
+import { useCatalog, useGenres, useMarket, useMeta, useOverview, useTrends } from "../lib/data.ts";
+import { age, dateTime, dec, int, pct, short } from "../lib/format.ts";
+import { go, href } from "../lib/state.ts";
+import { tagLabel } from "../../../shared/taxonomy.ts";
+
+export default function Painel() {
+  const { data: overview, error } = useOverview();
+  const { data: catalog } = useCatalog();
+  const { data: genres } = useGenres();
+  const { data: market } = useMarket();
+  const { data: trends } = useTrends();
+  if (!overview || !catalog || !genres || !market || !trends) return <Loading error={error} />;
+  const t = overview.totals;
+  const pick = (ids: number[]) => ids.flatMap((id) => catalog.byId.get(id) ?? []);
+  const emerging = pick(overview.emerging);
+
+  return (
+    <>
+      <div className="headline">
+        <h1>{short(t.ccu)} pessoas jogando agora em {int(t.games)} jogos acompanhados</h1>
+        <dl className="figures">
+          <div><dt>Mercado em 24 h</dt><dd><Delta value={overview.g24} empty="Aguardando" /></dd></div>
+          <div><dt>Mercado em 7 dias</dt><dd><Delta value={overview.g7} empty="Aguardando" /></dd></div>
+          <div><dt>Nascidos em 7 dias</dt><dd>{int(t.newGames7)}</dd></div>
+          <div><dt>Visitas em 24 h</dt><dd>{t.visits24 == null ? <span className="none">Aguardando</span> : short(t.visits24)}</dd></div>
+          <div><dt>Criadores</dt><dd>{int(t.creators)}</dd></div>
+        </dl>
+      </div>
+
+      <div className="grid">
+        <MarketPanel overview={overview} />
+        <Movers overview={overview} pick={pick} />
+      </div>
+
+      <Panel title="Emergentes antes de estourar" source="calculated" className="flush"
+        sub="Jogos novos ou acelerando que ainda não são gigantes, ordenados por tração."
+        actions={<a className="ghost" href={href("tendencias")}>Ver todos</a>}>
+        <div className="cards">{emerging.slice(0, 8).map((g) => <EmergingCard key={g.id} game={g} />)}</div>
+        {!emerging.length && <Empty title="Nenhum jogo passou no corte agora">O corte pede de 30 a 8 mil jogadores, tração alta e até 150 dias de vida, ou uma aceleração forte.</Empty>}
+      </Panel>
+
+      <div className="grid">
+        <Panel title="Onde estão os jogos novos com público" source="verified" className="span-7" sub="Cada ponto é um jogo. Clique para abrir."
+          table={{ head: ["Jogo", "Dias de vida", "Jogando"], rows: emerging.map((g) => [gameTitle(g.name), int(g.ageDays), int(g.ccu)]) }}>
+          <AgeScatter rows={catalog.rows} highlight={useSet(trends.emerging)} onPick={(id) => go("jogo", id)} />
+        </Panel>
+        <Panel title="Público por gênero" source="calculated" className="span-5" sub="Parte dos jogadores de cada família. Cada jogo conta em um gênero só."
+          actions={<a className="ghost" href={href("generos")}>Explorar</a>}>
+          <GenreShares genres={genres} />
+        </Panel>
+      </div>
+
+      <div className="grid">
+        <Panel title="Quem fica com o público" source="calculated" className="span-6" sub="Parte dos jogadores por posição no ranking da base.">
+          <SplitBar format={(v) => pct(v)} parts={[
+            { label: "10 maiores", value: overview.concentration.top10 }, { label: "11 a 50", value: overview.concentration.top50 },
+            { label: "51 a 100", value: overview.concentration.top100 }, { label: "Todos os outros", value: overview.concentration.rest },
+          ]} />
+        </Panel>
+        <Panel title="Idade dos jogos que têm público" source="calculated" className="span-6" sub="Parte dos jogadores por tempo de vida do jogo.">
+          <SplitBar format={(v) => pct(v / Math.max(t.ccu, 1))} parts={overview.ageMix.map((a) => ({ label: a.bucket, value: a.ccu }))} />
+        </Panel>
+      </div>
+
+      <Panel title="Oportunidades com maior nota" source="hypothesis" className="flush" sub="Nichos com demanda comprovada e espaço para entrar. São pontos de partida para pesquisa, não garantias."
+        actions={<a className="ghost" href={href("mercado")}>Ver análise</a>}>
+        <div className="opps">{market.opportunities.slice(0, 4).map((o) => <OpportunityCard key={o.id} item={o} />)}</div>
+      </Panel>
+    </>
+  );
+}
+
+const useSet = (ids: number[]) => useMemo(() => new Set(ids), [ids]);
+
+function MarketPanel({ overview }: { overview: Overview }) {
+  const { data: meta } = useMeta();
+  const hasLong = overview.marketLong.length >= 5;
+  const [view, setView] = useState<"hour" | "day">(overview.market.length < 24 && hasLong ? "day" : "hour");
+  const day = view === "day" && hasLong;
+  const points = day ? overview.marketLong : overview.market;
+  return (
+    <Panel title="Jogadores simultâneos no mercado" source={day ? "imported" : "calculated"} className="span-7"
+      sub={day
+        ? `Média diária de ${int(overview.marketLongPanel)} jogos com histórico completo no período, com dados importados.`
+        : `Soma dos mesmos ${int(overview.marketPanel)} jogos com 500 ou mais jogadores, hora a hora.`}
+      actions={hasLong && <Tabs label="Resolução" value={view} onChange={setView} options={[["hour", "Por hora"], ["day", "Por dia"]]} />}
+      table={points.length >= 2 ? { head: ["Horário", "Jogadores"], rows: [...points].reverse().slice(0, 200).map((p) => [dateTime(p.t), int(p.ccu)]) } : undefined}>
+      {points.length >= 2
+        ? <TimeArea points={points} daily={day} name={day ? "média de jogadores" : "jogadores"} height={300} />
+        : <Empty title="A linha do tempo começou agora">Primeira leitura em {dateTime(meta?.firstSnapshotAt)}. A partir da segunda hora de coleta o gráfico se desenha sozinho.</Empty>}
+    </Panel>
+  );
+}
+
+function Movers({ overview, pick }: { overview: Overview; pick: (ids: number[]) => GameRow[] }) {
+  const [view, setView] = useState<"up" | "down" | "spike">("up");
+  const list = view === "spike" ? [] : pick(view === "up" ? overview.gainers : overview.losers);
+  const waiting = overview.gainers.length + overview.losers.length === 0;
+  return (
+    <Panel title="Maiores movimentos" source="calculated" className="span-5" actions={<Tabs label="Tipo" value={view} onChange={setView} options={[["up", "Altas"], ["down", "Quedas"], ["spike", "Saltos"]]} />}
+      sub={view === "spike" ? "Última leitura muito acima do normal do jogo naquele horário." : "Jogos com 100 ou mais jogadores, comparando os mesmos horários."}>
+      {view === "spike" ? (
+        overview.spikes.length ? (
+          <ul className="list">{overview.spikes.slice(0, 8).map((s) => {
+            const g = pick([s.id])[0];
+            return g && <li key={s.id}><GameLink game={g} meta={`Normal: ${int(s.usual)}`} /><b>{int(s.now)}</b><span className="delta up">{dec(s.ratio)}x</span></li>;
+          })}</ul>
+        ) : <Empty title="Nenhum salto agora">A detecção usa os últimos 8 dias de leitura para saber o que é normal em cada jogo.</Empty>
+      ) : list.length ? (
+        <ul className="list">{list.slice(0, 8).map((g) => <li key={g.id}><GameLink game={g} /><b>{short(g.ccu)}</b><Delta value={g.g24 ?? g.g7} /></li>)}</ul>
+      ) : waiting ? <Empty title="Aguardando 2 dias de leitura">Comparar horários diferentes criaria altas falsas. Até lá, veja os emergentes, que usam idade, público e ritmo de visitas.</Empty>
+        : <Empty title="Nada relevante neste sentido">Nenhum jogo variou mais de 3%.</Empty>}
+    </Panel>
+  );
+}
+
+function EmergingCard({ game }: { game: GameRow }) {
+  return (
+    <a className="card" href={href("jogo", game.id)}>
+      <Icon game={game} size={64} />
+      <div className="card-head">
+        <b title={game.name}>{gameTitle(game.name)}</b>
+        <small>{game.genre ? tagLabel(game.genre) : "Sem gênero"}, {age(game.ageDays)}</small>
+      </div>
+      <Spark values={game.spark} width={120} height={34} />
+      <div className="card-foot"><strong>{short(game.ccu)}</strong><Delta value={game.g7 ?? game.g24 ?? game.gFirst} empty="" /><Score value={game.momentum} tone="heat" /></div>
+    </a>
+  );
+}
+
+function GenreShares({ genres }: { genres: GenreStats[] }) {
+  const [all, setAll] = useState(false);
+  const families = genres.filter((g) => !g.parent && g.active > 0).sort((a, b) => b.ccu - a.ccu);
+  return (
+    <>
+      <BarList format={(v) => pct(v, 1)} rows={families.slice(0, all ? undefined : 11).map((g) => ({
+        key: g.tag, label: g.label, value: g.share, href: href("genero", g.tag), tip: `${int(g.ccu)} jogadores em ${int(g.active)} jogos`,
+      }))} />
+      {families.length > 11 && <button className="link" onClick={() => setAll(!all)}>{all ? "Mostrar menos" : `Mais ${families.length - 11} gêneros`}</button>}
+    </>
+  );
+}
+
