@@ -188,7 +188,7 @@ function Waves({ trends }: { trends: Trends }) {
     <Panel title="Quando cada gênero foi inundado" source="verified" fold="open" sub="Parte dos jogos ativos de cada gênero criada em cada mês. Conta só quem ainda tem público, então meses antigos aparecem menores do que foram."
       table={{ head: ["Gênero", ...months.map(month)], rows: rows.map((r) => [r.label, ...r.months.map((m) => m.n)]) }}>
       <div className="scroll">
-        <div className="heat" style={{ gridTemplateColumns: `minmax(132px, 1.6fr) repeat(${months.length}, minmax(30px, 1fr))` }}>
+        <div className="heatmap" style={{ gridTemplateColumns: `minmax(132px, 1.6fr) repeat(${months.length}, minmax(30px, 1fr))` }}>
           <span />{months.map((m) => <em key={m}>{month(m)}</em>)}
           {rows.map((r) => {
             const top = Math.max(...r.months.map((m) => m.n));

@@ -30,14 +30,40 @@ export default function Mercado() {
   );
 }
 
+/** Eixo ajustado aos dados, em dezenas, para as bolhas não se amontoarem no meio. */
+const fit = (values: number[]) => ({ min: Math.max(0, Math.floor((Math.min(...values) - 6) / 10) * 10), max: Math.min(100, Math.ceil((Math.max(...values) + 6) / 10) * 10) });
+
+/** Escolhe quais nomes escrever: percorre por prioridade e pula o que encostaria em outro nome. */
+function pickLabels(list: GenreStats[], at: (g: GenreStats) => { cx: number; bottom: number }): ReadonlySet<string> {
+  const boxes: { l: number; r: number; t: number; b: number }[] = [];
+  const out = new Set<string>();
+  for (const g of list) {
+    if (out.has(g.tag)) continue;
+    const { cx, bottom } = at(g);
+    const half = g.label.length * 3.6 + 4;
+    const box = { l: cx - half, r: cx + half, t: bottom - 17, b: bottom };
+    if (boxes.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t)) continue;
+    boxes.push(box);
+    out.add(g.tag);
+  }
+  return out;
+}
+
 function Matrix({ genres }: { genres: GenreStats[] }) {
   const [level, setLevel] = useState<"sub" | "family">("sub");
   const list = useMemo(() => genres.filter((g) => (level === "sub" ? g.parent : !g.parent) && g.opportunity != null && g.saturation != null), [genres, level]);
   const option = useMemo(() => {
     const top = Math.max(...list.map((g) => g.ccu), 1);
-    const named = new Set([...list].sort((a, b) => b.opportunity! - a.opportunity!).slice(0, 9).concat([...list].sort((a, b) => b.saturation! - a.saturation!).slice(0, 4), [...list].sort((a, b) => b.ccu - a.ccu).slice(0, 5)).map((g) => g.tag));
+    const x = fit(list.map((g) => g.saturation!));
+    const y = fit(list.map((g) => g.opportunity!));
+    const scale = Math.min(1, Math.max(0.5, innerWidth / 1000));
+    const radius = (g: GenreStats) => (6 + Math.sqrt(g.ccu / top) * 22) * scale;
+    const named = pickLabels([...list].sort((a, b) => b.opportunity! - a.opportunity!).slice(0, 9).concat([...list].sort((a, b) => b.saturation! - a.saturation!).slice(0, 4), [...list].sort((a, b) => b.ccu - a.ccu)), (g) => ({
+      cx: ((g.saturation! - x.min) / (x.max - x.min)) * Math.min(1090, innerWidth - 110),
+      bottom: ((y.max - g.opportunity!) / (y.max - y.min)) * 380 - radius(g) - 2,
+    }));
     const point = (g: GenreStats) => ({
-      value: [g.saturation, g.opportunity], tag: g.tag, name: g.label, g, symbolSize: 12 + Math.sqrt(g.ccu / top) * 44,
+      value: [g.saturation, g.opportunity], tag: g.tag, name: g.label, g, symbolSize: radius(g) * 2,
       label: { show: named.has(g.tag), formatter: g.label, position: "top", color: INK.primary, fontSize: 12, distance: 4 },
     });
     const good = list.filter((g) => g.verdict === "oportunidade");
@@ -46,11 +72,11 @@ function Matrix({ genres }: { genres: GenreStats[] }) {
     return {
       grid: { left: 8, right: 24, top: 44, bottom: 30, containLabel: true },
       legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, icon: "circle", textStyle: { color: INK.secondary, fontSize: 13 } },
-      xAxis: axis.value({ min: 0, max: 100, name: "Saturação", nameLocation: "middle", nameGap: 30 }), yAxis: axis.value({ min: 0, max: 100, name: "Oportunidade", nameTextStyle: { color: INK.secondary, align: "left", padding: [0, 0, 0, -30] } }),
+      xAxis: axis.value({ ...x, name: "Saturação", nameLocation: "middle", nameGap: 30 }), yAxis: axis.value({ ...y, name: "Oportunidade", nameTextStyle: { color: INK.secondary, align: "left", padding: [0, 0, 0, -30] } }),
       tooltip: tooltip({ trigger: "item", formatter: (p: { data: { g: GenreStats } }) => { const g = p.data.g; return `<b>${esc(g.label)}</b><div class="tip-note">Oportunidade ${g.opportunity}, saturação ${g.saturation}<br>${int(g.ccu)} jogadores em ${int(g.active)} jogos<br>Jogo mediano: ${int(g.medianCcu)}</div>`; } }),
       series: [
-        { name: "Outros", type: "scatter", data: rest.map(point), itemStyle: { color: "#7a7e85", opacity: 0.55, borderColor: INK.surface, borderWidth: 2 }, labelLayout: { hideOverlap: true, moveOverlap: "shiftY" }, markLine: mark({ xAxis: 55 }, "") },
-        { name: "Leitura: oportunidade", type: "scatter", data: good.map(point), itemStyle: { color: SERIES[0], opacity: 0.9, borderColor: INK.surface, borderWidth: 2 }, labelLayout: { hideOverlap: true, moveOverlap: "shiftY" }, markLine: mark({ yAxis: 60 }, ""), z: 3 },
+        { name: "Outros", type: "scatter", data: rest.map(point), itemStyle: { color: "rgba(140,144,152,.5)", borderColor: INK.surface, borderWidth: 2 }, markLine: mark({ xAxis: 55 }, "saturação 55") },
+        { name: "Leitura: oportunidade", type: "scatter", data: good.map(point), itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, markLine: mark({ yAxis: 60 }, "nota 60"), z: 3 },
       ],
     };
   }, [list]);
@@ -138,7 +164,7 @@ function Gaps({ market }: { market: MarketReport }) {
       sub="Cada célula cruza um gênero com um tema. Vazio pode ser espaço livre ou falta de interesse: olhe se o tema funciona em gêneros vizinhos."
       actions={<Tabs label="Medida" value={metric} onChange={setMetric} options={[["medianCcu", "Jogo mediano"], ["games", "Quantidade"]]} />}>
       <div className="scroll">
-        <div className="heat gaps" style={{ gridTemplateColumns: `minmax(140px, 1.4fr) repeat(${themes.length}, minmax(46px, 1fr))` }}>
+        <div className="heatmap gaps" style={{ gridTemplateColumns: `minmax(140px, 1.4fr) repeat(${themes.length}, minmax(46px, 1fr))` }}>
           <span />{themes.map((t) => <em key={t}>{tagLabel(t)}</em>)}
           {genres.map((g) => [
             <a key={g} href={href("genero", g)}>{tagLabel(g)}</a>,

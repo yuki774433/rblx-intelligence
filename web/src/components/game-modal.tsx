@@ -78,7 +78,7 @@ function Summary({ detail }: { detail: GameDetail }) {
         <Stat label="7 dias" value={<Delta value={row.g7} empty="Aguardando" />} note={row.g7 == null ? "Precisa de 8 dias de leitura" : "Contra a semana anterior"} />
         <Stat label="Maior pico visto" value={short(row.peak)} note={row.importedPeak && row.importedPeak > (row.peak ?? 0) ? `Importado: ${short(row.importedPeak)} em ${dateUtc(row.importedPeakDay! * 86_400)}` : dateTime(row.peakAt)} />
         <Stat label="Visitas" value={short(row.visits)} note={row.visits24 != null ? `+${short(row.visits24)} em 24 h` : `${short(row.vpd)} por dia desde a criação`} />
-        <Stat label="Aprovação" value={row.likePct == null ? "sem dado" : `${dec(row.likePct)}%`} note={`${short(row.up)} curtidas, ${short(row.down)} não`} />
+        <Stat label="Aprovação" value={row.likePct == null ? "sem dado" : `${dec(row.likePct)}%`} note={`${short(row.up)} a favor, ${short(row.down)} contra`} />
       </dl>
 
       <div className="chart-head">

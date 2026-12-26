@@ -14,6 +14,7 @@ export default function Painel() {
   const { data: genres } = useGenres();
   const { data: market } = useMarket();
   const { data: trends } = useTrends();
+  const highlighted = useMemo(() => new Set(trends?.emerging), [trends]);
   if (!overview || !catalog || !genres || !market || !trends) return <Loading error={error} />;
   const t = overview.totals;
   const pick = (ids: number[]) => ids.flatMap((id) => catalog.byId.get(id) ?? []);
@@ -47,7 +48,7 @@ export default function Painel() {
       <div className="grid">
         <Panel title="Onde estão os jogos novos com público" source="verified" className="span-7" sub="Cada ponto é um jogo. Clique para abrir."
           table={{ head: ["Jogo", "Dias de vida", "Jogando"], rows: emerging.map((g) => [gameTitle(g.name), int(g.ageDays), int(g.ccu)]) }}>
-          <AgeScatter rows={catalog.rows} highlight={useSet(trends.emerging)} onPick={(id) => go("jogo", id)} />
+          <AgeScatter rows={catalog.rows} highlight={highlighted} onPick={(id) => go("jogo", id)} />
         </Panel>
         <Panel title="Público por gênero" source="calculated" className="span-5" sub="Parte dos jogadores de cada família. Cada jogo conta em um gênero só."
           actions={<a className="ghost" href={href("generos")}>Explorar</a>}>
@@ -75,8 +76,6 @@ export default function Painel() {
   );
 }
 
-const useSet = (ids: number[]) => useMemo(() => new Set(ids), [ids]);
-
 function MarketPanel({ overview }: { overview: Overview }) {
   const { data: meta } = useMeta();
   const hasLong = overview.marketLong.length >= 5;
@@ -84,7 +83,7 @@ function MarketPanel({ overview }: { overview: Overview }) {
   const day = view === "day" && hasLong;
   const points = day ? overview.marketLong : overview.market;
   return (
-    <Panel title="Jogadores simultâneos no mercado" source={day ? "imported" : "calculated"} className="span-7"
+    <Panel title="Jogadores no mercado" source={day ? "imported" : "calculated"} className="span-7"
       sub={day
         ? `Média diária de ${int(overview.marketLongPanel)} jogos com histórico completo no período, com dados importados.`
         : `Soma dos mesmos ${int(overview.marketPanel)} jogos com 500 ou mais jogadores, hora a hora.`}

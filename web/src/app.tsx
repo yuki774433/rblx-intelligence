@@ -21,13 +21,13 @@ const GameModal = lazy(() => import("./components/game-modal.tsx"));
 
 const NAV = [
   { page: "painel", label: "Painel", icon: Gauge },
-  { page: "explorar", label: "Explorar jogos", icon: Search },
+  { page: "explorar", label: "Explorar", icon: Search },
   { page: "tendencias", label: "Tendências", icon: TrendingUp },
   { page: "generos", label: "Gêneros", icon: Layers },
   { page: "mercado", label: "Mercado", icon: Store },
   { page: "comparar", label: "Comparar", icon: Scale },
   { page: "lista", label: "Minha lista", icon: ListChecks },
-  { page: "dados", label: "Dados e método", icon: Database },
+  { page: "dados", label: "Dados", icon: Database },
 ];
 
 /** Um erro em uma tela não derruba a navegação. */
@@ -105,7 +105,7 @@ export function App() {
         </a>
         <ul>
           {NAV.map(({ page: p, label, icon: Icon }) => (
-            <li key={p}><a href={href(p)} aria-current={active === p ? "page" : undefined}><Icon size={18} aria-hidden /><span>{label}</span><Badge page={p} /></a></li>
+            <li key={p}><a href={href(p)} title={label} aria-current={active === p ? "page" : undefined}><Icon size={18} aria-hidden /><span>{label}</span><Badge page={p} /></a></li>
           ))}
         </ul>
       </nav>

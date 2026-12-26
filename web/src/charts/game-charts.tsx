@@ -41,7 +41,7 @@ export function HistoryChart({ history, metric, height = 300, busy }: { history:
     const both = own.length > 0 && imported.length > 0;
     return {
       grid: { ...FULL_GRID, top: both ? 40 : 16, bottom: history.own.length + imported.length > 60 ? 44 : 8 },
-      legend: both ? { top: 0, left: 0, itemWidth: 18, itemHeight: 2, textStyle: { color: INK.secondary, fontSize: 13 }, icon: "rect" } : undefined,
+      legend: both ? { top: 0, left: 0, itemWidth: 18, itemHeight: 3, itemStyle: { borderWidth: 0 }, textStyle: { color: INK.secondary, fontSize: 13 }, icon: "rect" } : undefined,
       xAxis: axis.time(), yAxis: axis.value({ axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
       dataZoom: own.length + imported.length > 60 ? [
         { type: "inside", zoomOnMouseWheel: "ctrl" },
@@ -70,6 +70,9 @@ export function HistoryChart({ history, metric, height = 300, busy }: { history:
 export function CompareChart({ histories, games, indexed, height = 360, busy }: { histories: GameHistory[]; games: GameRow[]; indexed: boolean; height?: number; busy?: boolean }) {
   const option = useMemo(() => {
     const byId = new Map(games.map((g, i) => [g.id, { game: g, color: SERIES[i % SERIES.length]! }]));
+    // O nome no fim da linha só entra quando as pontas ficam longe o bastante para caber.
+    const ends = histories.map((h) => h.own.at(-1)?.avg ?? 0).sort((a, b) => a - b);
+    const direct = !indexed && innerWidth > 720 && games.length <= 4 && ends.every((v, i) => i === 0 || v - ends[i - 1]! > ends.at(-1)! * 0.08);
     const series = histories.flatMap((h) => {
       const entry = byId.get(h.id);
       if (!entry) return [];
@@ -79,12 +82,12 @@ export function CompareChart({ histories, games, indexed, height = 360, busy }: 
       const data = withGaps(merged.map((p) => ({ t: p.t, v: indexed ? Math.round((p.v / base) * 1000) / 10 : Math.round(p.v) })), gapFor(h.imported ? "day" : h.resolution));
       return [{
         name: shortName(entry.game.name), type: "line", data, showSymbol: data.length < 30, symbol: "circle", symbolSize: 8, lineStyle: { width: 2, color: entry.color }, itemStyle: { color: entry.color, borderColor: INK.surface, borderWidth: 2 },
-        endLabel: { show: games.length <= 4, formatter: () => shortName(entry.game.name, 16), color: INK.secondary, fontSize: 12, distance: 6 }, labelLayout: { moveOverlap: "shiftY" },
+        endLabel: { show: direct, formatter: () => shortName(entry.game.name, 16), color: INK.secondary, fontSize: 12, distance: 6 },
       }];
     });
     return {
-      grid: { ...FULL_GRID, top: 40, right: games.length <= 4 ? 118 : 16 },
-      legend: { top: 0, left: 0, itemWidth: 18, itemHeight: 2, icon: "rect", textStyle: { color: INK.secondary, fontSize: 13 } },
+      grid: { ...FULL_GRID, top: 40, right: direct ? 118 : 16 },
+      legend: { top: 0, left: 0, itemWidth: 18, itemHeight: 3, itemStyle: { borderWidth: 0 }, icon: "rect", textStyle: { color: INK.secondary, fontSize: 13 } },
       xAxis: axis.time(), yAxis: axis.value({ axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
       tooltip: tooltip({
         trigger: "axis",
@@ -122,11 +125,12 @@ export function AgeScatter({ rows, highlight, onPick, height = 380 }: { rows: Ga
 
 const gameLabel = (r: GameRow) => shortName(r.name, 40);
 
+/** Por hora, a área parte do zero. Por dia, o eixo se ajusta à variação e a área some para não exagerar. */
 export function TimeArea({ points, height = 240, daily, name }: { points: { t: number; ccu: number }[]; height?: number; daily?: boolean; name: string }) {
   const option = useMemo(() => ({
-    grid: FULL_GRID, xAxis: axis.time(), yAxis: axis.value({ scale: points.length < 200, axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
+    grid: FULL_GRID, xAxis: axis.time(), yAxis: axis.value({ scale: daily ?? false, axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
     tooltip: tooltip({ trigger: "axis", formatter: (p: { value: [number, number] }[]) => (p[0]?.value[1] == null ? "" : `${daily ? dateUtc(p[0].value[0] / 1000) : dateTime(p[0].value[0] / 1000)}${tipRow(SERIES[0]!, int(p[0].value[1]), name)}`) }),
-    series: [{ type: "line", data: withGaps(points.map((p) => ({ t: p.t, v: p.ccu })), daily ? 2.5 * 86_400 : 5 * 3600), showSymbol: points.length < 30, symbol: "circle", symbolSize: 8, lineStyle: { width: 2, color: SERIES[0], join: "round" }, itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, areaStyle: { color: SERIES[0], opacity: 0.1 } }],
+    series: [{ type: "line", data: withGaps(points.map((p) => ({ t: p.t, v: p.ccu })), daily ? 2.5 * 86_400 : 5 * 3600), showSymbol: points.length < 30, symbol: "circle", symbolSize: 8, lineStyle: { width: 2, color: SERIES[0], join: "round" }, itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, areaStyle: daily ? undefined : { color: SERIES[0], opacity: 0.1 } }],
   }), [points, daily, name]);
   return <Chart option={option} height={height} label={name} />;
 }
