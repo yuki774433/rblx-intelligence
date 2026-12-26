@@ -86,9 +86,9 @@ svg.shut { rotate: -90deg; }
 [aria-pressed="true"].ghost, .modal-actions > button[aria-pressed="true"], .presets button[aria-pressed="true"] { border-color: transparent; background: var(--blue-wash); color: var(--blue-ink); }
 .primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; background: #1d6fcb; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .primary:hover:not(:disabled) { background: #257de0; }
-.link, .credit a, .sources a, .empty a, .lead a, table a:not(.game, .chip, .stack a):hover { color: var(--blue-ink); }
+.link, .credit a, .credits a, .sources a, .empty a, .lead a, table a:not(.game, .chip, .stack a):hover { color: var(--blue-ink); }
 .link { text-align: left; }
-.link:hover, .credit a:hover, .sources a:hover, .empty a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.link:hover, .credit a:hover, .credits a:hover, .sources a:hover, .empty a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .link.strong { color: inherit; font-weight: 600; }
 .panel > .link { margin-top: 12px; font-size: 14px; }
 .tabs { display: inline-flex; max-width: 100%; padding: 3px; border-radius: 9px; background: var(--raised); overflow-x: auto; scrollbar-width: none; }
@@ -257,6 +257,7 @@ dialog::backdrop { background: rgba(6, 7, 8, .72); }
 .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px 24px 32px; } .modal-body section > h3, .modal-body > h3, .two h3 { margin-bottom: 8px; }
 .modal-body .stat, .modal-body thead th { background: var(--panel); } .modal-body .stats { border: 1px solid var(--line); }
 .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.credits { color: var(--soft); font-size: 13.5px; } .credits p + p { margin-top: 3px; } .credits .source { margin-right: 4px; vertical-align: -1px; }
 .credit { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; color: var(--soft); font-size: 13.5px; }
 .two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; margin-top: 6px; }
 .description { white-space: pre-line; overflow-wrap: anywhere; color: #d2d4d7; }

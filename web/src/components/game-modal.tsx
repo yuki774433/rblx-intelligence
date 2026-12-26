@@ -76,7 +76,9 @@ function Summary({ detail }: { detail: GameDetail }) {
         <Stat label="Jogando agora" value={int(row.ccu)} note={`Lido ${ago(row.lastAt)}`} />
         <Stat label="24 horas" value={<Delta value={row.g24} empty="Aguardando" />} note={row.g24 != null && row.gImported && row.avg24 == null ? "Ontem contra anteontem, histórico importado" : row.g24 == null ? row.gFirst != null ? <>{<Delta value={row.gFirst} />} em {dec(row.gFirstHours)} h</> : "Precisa de 2 dias de leitura" : `Média de ${int(row.avg24)}`} />
         <Stat label="7 dias" value={<Delta value={row.g7} empty="Aguardando" />} note={row.g7 == null ? "Precisa de 8 dias de leitura" : row.gImported ? "Contra a semana anterior, com histórico importado" : "Contra a semana anterior"} />
-        <Stat label="Maior pico visto" value={short(row.peak)} note={row.importedPeak && row.importedPeak > (row.peak ?? 0) ? `Importado: ${short(row.importedPeak)} em ${dateUtc(row.importedPeakDay! * 86_400)}` : dateTime(row.peakAt)} />
+        {row.importedPeak && row.importedPeak > (row.peak ?? 0)
+          ? <Stat label="Maior pico visto" value={short(row.importedPeak)} note={`Em ${dateUtc(row.importedPeakDay! * 86_400)}, no histórico importado`} />
+          : <Stat label="Maior pico visto" value={short(row.peak)} note={dateTime(row.peakAt)} />}
         <Stat label="Visitas" value={short(row.visits)} note={row.visits24 != null ? `+${short(row.visits24)} em 24 h` : `${short(row.vpd)} por dia desde a criação`} />
         <Stat label="Aprovação" value={row.likePct == null ? "sem dado" : `${dec(row.likePct)}%`} note={`${short(row.up)} a favor, ${short(row.down)} contra`} />
       </dl>
@@ -88,10 +90,10 @@ function Summary({ detail }: { detail: GameDetail }) {
       {error ? <Loading error={error} /> : !history ? <Loading /> : points < 2
         ? <Empty title="O histórico deste jogo está começando">Primeira leitura em {dateTime(row.firstSeen)}. O gráfico aparece a partir da segunda.</Empty>
         : <HistoryChart history={history} metric={metric} busy={isPlaceholderData} />}
-      <p className="credit">
-        <Source of="verified" /> Linha azul: leituras da nossa coleta desde {date(row.firstSeen)}.
-        {history?.imported && <> <Source of="imported" /> Linha cinza: média diária do <a href={history.imported.url} target="_blank" rel="noreferrer">{history.imported.source}</a>. Até 14 de dezembro ele lia poucas vezes por dia, então a linha oscila com a hora da leitura.</>}
-      </p>
+      <div className="credits">
+        <p><Source of="verified" /> Linha azul: leituras da nossa coleta desde {date(row.firstSeen)}.</p>
+        {history?.imported && <p><Source of="imported" /> Linha cinza: média diária do <a href={history.imported.url} target="_blank" rel="noreferrer">{history.imported.source}</a>. Até 14 de dezembro ele lia poucas vezes por dia, então a linha oscila com a hora da leitura.</p>}
+      </div>
 
       <div className="two">
         <div>

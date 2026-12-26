@@ -2,10 +2,13 @@ import { BarChart, HeatmapChart, LineChart, ScatterChart } from "echarts/charts"
 import { DataZoomComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
 import * as echarts from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
+import ptBR from "echarts/i18n/langPT-br-obj.js";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 
 echarts.use([BarChart, LineChart, ScatterChart, HeatmapChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, MarkLineComponent, VisualMapComponent, CanvasRenderer]);
+// Meses em minúscula, como se escreve em português.
+echarts.registerLocale("PT", { ...ptBR, time: { ...ptBR.time, monthAbbr: ptBR.time.monthAbbr.map((m: string) => m.toLowerCase()) } });
 
 export const SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
 export const INK = { primary: "#f0f0ee", secondary: "#a4a6aa", muted: "#74777d", grid: "#2a2c2f", axis: "#45484d", surface: "#1a1b1d", raised: "#25272a", dim: "#5b5f66" };
@@ -53,7 +56,7 @@ export function Chart({ option, height, label, onClick, busy }: ChartProps) {
   click.current = onClick;
 
   useEffect(() => {
-    const instance = echarts.init(host.current!, null, { renderer: "canvas" });
+    const instance = echarts.init(host.current!, null, { renderer: "canvas", locale: "PT" });
     chart.current = instance;
     instance.on("click", (params) => click.current?.(params as never));
     const observer = new ResizeObserver(() => instance.resize());

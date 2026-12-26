@@ -10,7 +10,7 @@ export const VERDICT: Record<GenreStats["verdict"], { label: string; help: strin
   oportunidade: { label: "Oportunidade", help: "Nota de oportunidade alta e saturação moderada" },
   aquecido: { label: "Aquecido", help: "Jogos novos puxam o público, com muita gente entrando ao mesmo tempo" },
   disputado: { label: "Disputado", help: "Nem fácil nem fechado: depende da execução" },
-  saturado: { label: "Saturado", help: "Muito concorrente, público concentrado e poucos lançamentos vingando" },
+  saturado: { label: "Saturado", help: "Muita concorrência ou público preso em poucos jogos, sem folga para compensar" },
   nicho: { label: "Nicho", help: "Menos de 0,4% do público do mercado" },
   "amostra-pequena": { label: "Amostra pequena", help: "Menos de 8 jogos ativos: sem nota" },
 };
