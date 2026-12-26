@@ -143,7 +143,7 @@ export function gameHistory(db: Db, id: number, range: Range, now: number): Game
     own = db.all<HistoryPoint>(`SELECT hour * ${HOUR} AS t, ROUND(avg) AS avg, min, max, visits, favorites FROM hourly WHERE universe_id = ? AND hour >= ? ORDER BY hour`, id, Math.floor(since / HOUR));
   } else {
     resolution = "day";
-    own = db.all<HistoryPoint>(`SELECT day * ${DAY} AS t, ROUND(avg) AS avg, min, max, visits, favorites FROM daily WHERE universe_id = ? AND day >= ? ORDER BY day`, id, Math.floor(since / DAY));
+    own = db.all<HistoryPoint>(`SELECT day * ${DAY} AS t, ROUND(avg) AS avg, min, max, visits, favorites, hours AS readings FROM daily WHERE universe_id = ? AND day >= ? ORDER BY day`, id, Math.floor(since / DAY));
   }
   const points = days < 7 ? [] : db.all<HistoryPoint>(
     `SELECT day * ${DAY} AS t, ROUND(avg) AS avg, min, max, visits, readings FROM imported_daily WHERE universe_id = ? AND source = ? AND day >= ? ORDER BY day`, id, TRACKER.id, Math.floor(since / DAY),

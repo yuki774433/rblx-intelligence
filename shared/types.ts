@@ -91,7 +91,7 @@ export interface HistoryPoint {
   max: number | null;
   visits: number | null;
   favorites?: number | null;
-  /** Só no histórico importado: quantas leituras formaram a média do dia. */
+  /** Só nos resumos diários: leituras do dia no histórico importado, horas com leitura no nosso. */
   readings?: number;
 }
 

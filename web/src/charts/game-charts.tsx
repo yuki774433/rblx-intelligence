@@ -1,6 +1,7 @@
 import { useMemo } from "react";
+import type { PeriodComparison, PeriodPoint } from "../../../shared/periods.ts";
 import type { GameHistory, GameRow } from "../../../shared/types.ts";
-import { dateTime, dateUtc, esc, int, pct, short } from "../lib/format.ts";
+import { dateTime, dateUtc, dayMonth, esc, int, pct, short, signed } from "../lib/format.ts";
 import { axis, Chart, INK, SERIES, tipRow, tooltip } from "./chart.tsx";
 import { shortName } from "../components/ui.tsx";
 
@@ -68,6 +69,33 @@ export function HistoryChart({ history, metric, height = 300, busy }: { history:
     };
   }, [history, metric]);
   return <Chart option={option} height={height} busy={busy} label={metric === "ccu" ? "Jogadores simultâneos ao longo do tempo" : "Visitas ganhas por dia"} />;
+}
+
+/** Período atual sobre o anterior, alinhados pelo dia da semana. */
+export function PeriodChart({ comparison, height = 240 }: { comparison: PeriodComparison; height?: number }) {
+  const option = useMemo(() => {
+    const { points, days } = comparison;
+    const line = (name: string, color: string, pick: (p: PeriodPoint) => number | null, z: number) => ({
+      name, type: "line", z, data: points.map(pick), showSymbol: days <= 14, symbol: "circle", symbolSize: 7,
+      lineStyle: { width: 2, color }, itemStyle: { color, borderColor: INK.surface, borderWidth: 2 },
+    });
+    return {
+      grid: { ...FULL_GRID, top: 40 },
+      legend: { top: 0, left: 0, itemWidth: 18, itemHeight: 3, itemStyle: { borderWidth: 0 }, textStyle: { color: INK.secondary, fontSize: 13 }, icon: "rect", data: ["Período atual", "Período anterior"] },
+      xAxis: axis.category(points.map((p) => dayMonth(p.day * 86_400)), { boundaryGap: false }),
+      yAxis: axis.value({ axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
+      tooltip: tooltip({
+        trigger: "axis",
+        formatter: (items: { dataIndex: number }[]) => {
+          const p = points[items[0]!.dataIndex]!;
+          const change = p.paired && p.previous ? `<div class="tip-note">${signed(p.current! / p.previous - 1)}</div>` : `<div class="tip-note">poucas leituras em um dos dias: fora da conta</div>`;
+          return tipRow(SERIES[0]!, int(p.current), dateUtc(p.day * 86_400)) + tipRow("#8b8f96", int(p.previous), dateUtc(p.previousDay * 86_400)) + change;
+        },
+      }),
+      series: [line("Período anterior", "#8b8f96", (p) => p.previous, 1), line("Período atual", SERIES[0]!, (p) => p.current, 2)],
+    };
+  }, [comparison]);
+  return <Chart option={option} height={height} label={`Últimos ${comparison.days} dias comparados com os ${comparison.days} anteriores`} />;
 }
 
 export function CompareChart({ histories, games, indexed, height = 360, busy }: { histories: GameHistory[]; games: GameRow[]; indexed: boolean; height?: number; busy?: boolean }) {

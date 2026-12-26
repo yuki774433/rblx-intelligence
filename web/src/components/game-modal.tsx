@@ -1,10 +1,11 @@
 import { Bookmark, BookmarkCheck, ExternalLink, Scale, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { comparePeriods } from "../../../shared/periods.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import type { GameDetail, Insight } from "../../../shared/types.ts";
-import { HistoryChart } from "../charts/game-charts.tsx";
+import { HistoryChart, PeriodChart } from "../charts/game-charts.tsx";
 import { useCatalog, useDetail, useHistories } from "../lib/data.ts";
-import { age, ago, date, dateTime, dateUtc, dec, int, pct, short } from "../lib/format.ts";
+import { age, ago, date, dateTime, dateUtc, dec, int, NONE, pct, short } from "../lib/format.ts";
 import { closeGame, compareList, explore, MAX_COMPARE, toggle, watchlist } from "../lib/state.ts";
 import { Dialog } from "./dialog.tsx";
 import { Delta, Empty, GameLink, GenreLink, Icon, Loading, Score, Source, StageTag, Stat, Tabs, gameTitle } from "./ui.tsx";
@@ -95,6 +96,8 @@ function Summary({ detail }: { detail: GameDetail }) {
         {history?.imported && <p><Source of="imported" /> Linha cinza: média diária do <a href={history.imported.url} target="_blank" rel="noreferrer">{history.imported.source}</a>. Até 14 de dezembro ele lia poucas vezes por dia, então a linha oscila com a hora da leitura.</p>}
       </div>
 
+      <Periods id={row.id} />
+
       <div className="two">
         <div>
           <h3>Sobre o jogo</h3>
@@ -114,6 +117,33 @@ function Summary({ detail }: { detail: GameDetail }) {
         </dl>
       </div>
     </>
+  );
+}
+
+function Periods({ id }: { id: number }) {
+  const { data } = useHistories([id], "90d");
+  const now = useCatalog().data?.at ?? 0;
+  const [days, setDays] = useState(7);
+  const comparison = useMemo(() => (data?.[0] && now ? comparePeriods(data[0], days, now) : null), [data, days, now]);
+  if (!comparison || !comparison.points.some((p) => p.current != null && p.previous != null)) return null;
+  const rows: [string, { current: number; previous: number } | null][] = [["Média de jogadores", comparison.avg], ["Pico", comparison.peak], ["Visitas ganhas", comparison.visits]];
+  return (
+    <section className="periods">
+      <header>
+        <h3>Período contra período <Source of="calculated" /></h3>
+        <Tabs label="Tamanho do período" value={String(days)} onChange={(v) => setDays(Number(v))} options={[["7", "7 dias"], ["14", "14 dias"], ["30", "30 dias"]]} />
+      </header>
+      <div className="two">
+        <PeriodChart comparison={comparison} />
+        <div>
+          <table>
+            <thead><tr><th>Medida</th><th className="num">Atual</th><th className="num">Anterior</th><th className="num">Variação</th></tr></thead>
+            <tbody>{rows.map(([label, v]) => <tr key={label}><td>{label}</td><td className="num">{v ? short(v.current) : NONE}</td><td className="num">{v ? short(v.previous) : NONE}</td><td className="num"><Delta value={v?.previous ? v.current / v.previous - 1 : null} /></td></tr>)}</tbody>
+          </table>
+          <p className="quiet">Até ontem, dia da semana contra dia da semana. {comparison.paired === days ? "Todos os dias têm leituras suficientes." : `${comparison.paired} de ${days} dias têm leituras suficientes dos dois lados; ${comparison.avg ? "só eles entram na média e no pico." : "é pouco para comparar média e pico."}`}</p>
+        </div>
+      </div>
+    </section>
   );
 }
 

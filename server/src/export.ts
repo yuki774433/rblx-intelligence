@@ -22,11 +22,11 @@ function packHistory(db: Db, id: number, now: number, withHours: boolean): Packe
     for (const r of hours) values[r.hour - start] = Math.round(r.avg);
     h = [start, values];
   }
-  const d = db.all<{ day: number; avg: number; min: number; max: number; visits: number | null }>("SELECT day, avg, min, max, visits FROM daily WHERE universe_id = ? ORDER BY day", id);
+  const d = db.all<{ day: number; avg: number; min: number; max: number; visits: number | null; hours: number }>("SELECT day, avg, min, max, visits, hours FROM daily WHERE universe_id = ? ORDER BY day", id);
   const i = db.all<{ day: number; avg: number; min: number | null; max: number | null; visits: number | null; readings: number }>(
     "SELECT day, avg, min, max, visits, readings FROM imported_daily WHERE universe_id = ? AND source = ? ORDER BY day", id, TRACKER.id);
   return {
-    h, d: d.map((r) => [r.day, Math.round(r.avg), r.min, r.max, r.visits]),
+    h, d: d.map((r) => [r.day, Math.round(r.avg), r.min, r.max, r.visits, r.hours]),
     i: i.length ? { source: TRACKER.label, url: TRACKER.url, points: i.map((r) => [r.day, Math.round(r.avg), r.min, r.max, r.visits, r.readings]) } : null,
   };
 }
