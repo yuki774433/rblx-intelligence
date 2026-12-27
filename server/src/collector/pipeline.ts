@@ -14,6 +14,12 @@ import { Store } from "./store.ts";
 const log = logger("ciclo");
 const seconds = () => Math.floor(Date.now() / 1000);
 
+/**
+ * Tempo máximo de cada etapa, em minutos. No GitHub o banco só é guardado no fim do ciclo: uma etapa
+ * presa por falta de cota faria perder a coleta inteira.
+ */
+const LIMITS = { history: 5, charts: 4, readings: 25, discovery: 15, admit: 8, media: 5, passes: 3 } as const;
+
 export interface CycleOptions {
   discovery?: Partial<DiscoveryOptions> | "auto" | "off";
   admit?: number;
@@ -61,10 +67,14 @@ export class Collector {
     const notes: string[] = [];
     let failures = 0;
     let steps = 0;
-    const step = async <T>(name: string, fallback: T, work: () => Promise<T> | T): Promise<T> => {
+    const step = async <T>(name: string, fallback: T, work: () => Promise<T> | T, minutes = 1): Promise<T> => {
       steps++;
+      const began = seconds();
       try {
-        return await work();
+        const result = await this.http.within(minutes * MINUTE * 1000, async () => work());
+        const took = seconds() - began;
+        if (took >= 10) log.info(`Etapa "${name}" levou ${took} s`);
+        return result;
       } catch (error) {
         failures++;
         notes.push(`${name}: ${errorText(error)}`);
@@ -75,7 +85,7 @@ export class Collector {
 
     try {
       // Antes da descoberta: na primeira execução, traz também milhares de jogos já conhecidos.
-      if (config.importHistory) await step("histórico importado", 0, () => importHistory(this.store, this.http, startedAt, 200));
+      if (config.importHistory) await step("histórico importado", 0, () => importHistory(this.store, this.http, startedAt, 200), LIMITS.history);
 
       await step("leituras antigas", 0, () => {
         const known = [...earlierReadings()].map(([universeId, r]) => ({ universeId, playing: r.ccu }));
@@ -86,20 +96,22 @@ export class Collector {
       const wanted = options.discovery ?? "auto";
       const discovering = wanted !== "off" && (wanted !== "auto" || startedAt - lastDiscovery >= (config.discoveryMinutes - 5) * MINUTE);
 
-      await step("listas oficiais", 0, () => readCharts(this.api, this.store, startedAt, discovering));
-      const snapshot = await step("leituras", { due: 0, saved: 0, missing: 0, failed: 0 }, () => snapshotDue(this.api, this.store, startedAt, config.maxGames));
+      await step("listas oficiais", 0, () => readCharts(this.api, this.store, startedAt, discovering), LIMITS.charts);
+      // A busca tem cota própria e às vezes só libera um pedido por minuto. Rodando junto com as leituras,
+      // ela aproveita a espera delas em vez de esticar o ciclo.
+      const reading = step("leituras", { due: 0, saved: 0, missing: 0, failed: 0 }, () => snapshotDue(this.api, this.store, startedAt, config.maxGames), LIMITS.readings);
+      const custom = typeof wanted === "object" ? wanted : {};
+      const plan = { keywords: config.discoveryKeywords, pages: 2, countries: config.discoveryCountries, creators: config.discoveryCreators, ...custom };
+      const searching = discovering ? step("descoberta", 0, () => discover(this.api, this.store, startedAt, plan), LIMITS.discovery) : null;
+      const snapshot = await reading;
+      await searching;
       if (snapshot.failed) notes.push(`${snapshot.failed} jogos sem leitura`);
       if (snapshot.due > 0 && snapshot.saved === 0) failures++;
+      if (discovering) this.db.setMeta("discovery_at", String(startedAt));
 
-      if (discovering) {
-        const custom = typeof wanted === "object" ? wanted : {};
-        await step("descoberta", 0, () =>
-          discover(this.api, this.store, startedAt, { keywords: config.discoveryKeywords, pages: 2, countries: config.discoveryCountries, creators: config.discoveryCreators, ...custom }));
-        this.db.setMeta("discovery_at", String(startedAt));
-      }
-      const fresh = await step("novos jogos", 0, () => admitCandidates(this.api, this.store, startedAt, options.admit ?? 1500));
-      await step("imagens", 0, () => refreshMedia(this.api, this.store, startedAt, 6000));
-      await step("passes", 0, () => refreshPasses(this.api, this.store, startedAt, 60));
+      const fresh = await step("novos jogos", 0, () => admitCandidates(this.api, this.store, startedAt, options.admit ?? 1500), LIMITS.admit);
+      await step("imagens", 0, () => refreshMedia(this.api, this.store, startedAt, 6000), LIMITS.media);
+      await step("passes", 0, () => refreshPasses(this.api, this.store, startedAt, 60), LIMITS.passes);
       await step("resumos", undefined, () => {
         rollup(this.db, startedAt);
         prune(this.db, startedAt);

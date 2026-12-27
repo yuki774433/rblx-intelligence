@@ -214,12 +214,15 @@ export class RobloxApi {
   }
 
   async search(keyword: string, pages: number): Promise<FoundGame[]> {
+    const url = `${APIS}/search-api/omni-search`;
     const games: FoundGame[] = [];
     let token = "";
     for (let page = 0; page < pages; page++) {
+      // Com a cota apertada, a primeira página de outro termo traz mais jogos novos que a segunda deste.
+      if (page > 0 && this.http.isTight(url)) break;
       const query = new URLSearchParams({ searchQuery: keyword, sessionId: this.#session, pageType: "all" });
       if (token) query.set("pageToken", token);
-      const body = (await this.http.getJson(`${APIS}/search-api/omni-search?${query}`)) as Json;
+      const body = (await this.http.getJson(`${url}?${query}`)) as Json;
       for (const group of asArray(body.searchResults)) {
         if (group.contentGroupType !== "Game") continue;
         games.push(...asArray(group.contents).map(parseFound).filter((g) => g !== null));

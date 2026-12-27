@@ -39,6 +39,36 @@ test("429 é respeitado, repetido e contado", async () => {
   }
 });
 
+test("cota de um pedido por minuto não segura a etapa além do prazo", async () => {
+  let calls = 0;
+  const fetchImpl = (async () => {
+    calls++;
+    return new Response(JSON.stringify({ searchResults: [], nextPageToken: "outra" }), { headers: { "x-ratelimit-limit": "1, 1;w=60" } });
+  }) as typeof fetch;
+  const http = new RobloxHttp({ minGapMs: 1, timeoutMs: 2000, fetchImpl });
+  const api = new RobloxApi(http);
+  const started = Date.now();
+  const results = await http.within(5000, () => mapLimit(["a", "b", "c"], 1, (word) => api.search(word, 2)));
+  assert.ok(Date.now() - started < 1000, "desistiu na hora, porque a janela vira depois do prazo");
+  assert.deepEqual(results.map((r) => r.status), ["fulfilled", "rejected", "rejected"]);
+  assert.equal(calls, 1, "com a cota apertada, não gasta pedido com a segunda página");
+});
+
+test("o prazo vale só para o trabalho que o pediu", async () => {
+  const fetchImpl = (async () => {
+    await new Promise((r) => setTimeout(r, 30));
+    return new Response("{}");
+  }) as typeof fetch;
+  const http = new RobloxHttp({ minGapMs: 1, timeoutMs: 2000, fetchImpl });
+  const twice = async () => {
+    await http.getJson("https://games.roblox.com/v1/games");
+    await http.getJson("https://games.roblox.com/v1/games");
+  };
+  const [short, long] = await Promise.allSettled([http.within(10, twice), http.within(5000, twice)]);
+  assert.equal(short.status, "rejected");
+  assert.equal(long.status, "fulfilled");
+});
+
 test("um lote com erro não derruba os outros", async () => {
   const fake = await startFakeRoblox(Array.from({ length: 120 }, (_, i) => fakeGame(i + 1)));
   try {

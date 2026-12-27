@@ -65,7 +65,8 @@ jobs:
     needs: vez
     if: always() && needs.vez.outputs.coletar == 'sim'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # As etapas da coleta têm prazo próprio (LIMITS em pipeline.ts); este é só a última trava.
+    timeout-minutes: 80
     # Duas coletas ao mesmo tempo gravariam uma por cima da outra: a segunda espera a primeira.
     concurrency:
       group: coleta

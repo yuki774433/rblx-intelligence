@@ -105,11 +105,15 @@ export interface DiscoveryOptions {
   creators: number;
 }
 
+/**
+ * A ordem importa quando a cota acaba: países e criadores têm cota folgada e a busca não, então ela
+ * fica por último. Os termos que não couberem continuam no começo da fila da próxima rodada.
+ */
 export async function discover(api: RobloxApi, store: Store, now: number, options: DiscoveryOptions): Promise<number> {
   const fresh =
-    (await searchKeywords(api, store, now, options.keywords, options.pages)) +
     (await readCountries(api, store, now, options.countries)) +
-    (await followCreators(api, store, now, options.creators));
+    (await followCreators(api, store, now, options.creators)) +
+    (await searchKeywords(api, store, now, options.keywords, options.pages));
   log.info(`${fresh} jogos desconhecidos encontrados`);
   return fresh;
 }

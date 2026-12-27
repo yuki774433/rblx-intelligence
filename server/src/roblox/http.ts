@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 import { logger } from "../log.ts";
 
@@ -50,6 +51,8 @@ export interface HttpOptions {
 const WINDOW_MS = 60_000;
 const MIN_LEARNED = 3;
 const CLOSED_MS = 10 * 60_000;
+/** Abaixo disto por minuto, cada pedido precisa render o máximo. */
+const TIGHT_PER_MINUTE = 10;
 
 const laneKey = (url: URL) => `${url.host}${url.pathname.split("/").slice(0, 5).map((part) => (/^\d+$/.test(part) ? "#" : part)).join("/")}`;
 
@@ -62,10 +65,27 @@ const laneKey = (url: URL) => `${url.host}${url.pathname.split("/").slice(0, 5).
 export class RobloxHttp {
   readonly stats: HttpStats = { requests: 0, errors: 0, throttled: 0 };
   #lanes = new Map<string, Lane>();
+  /** Hora em que o trabalho em andamento tem que parar de esperar por cota. */
+  #deadline = new AsyncLocalStorage<number>();
   #options: Required<Omit<HttpOptions, "baseOverride">> & { baseOverride: string | null };
 
   constructor(options: HttpOptions) {
     this.#options = { maxRetries: 4, fetchImpl: fetch, ...options, baseOverride: options.baseOverride ?? null };
+  }
+
+  /**
+   * Roda um trabalho com tempo máximo. A cota de alguns endereços varia muito: a busca já foi vista com
+   * 4 pedidos por segundo e com 1 por minuto. Passado o prazo, os pedidos que ainda faltam falham na
+   * hora, e o que já veio é aproveitado.
+   */
+  within<T>(ms: number, work: () => Promise<T>): Promise<T> {
+    return this.#deadline.run(Date.now() + ms, work);
+  }
+
+  /** O endereço está com tão pouca cota que vale mais pedir coisas novas do que se aprofundar. */
+  isTight(url: string): boolean {
+    const lane = this.#lane(url);
+    return (Math.min(lane.declared, lane.capacity ?? Infinity) * 60_000) / lane.windowMs < TIGHT_PER_MINUTE;
   }
 
   #lane(url: string): Lane {
@@ -78,9 +98,12 @@ export class RobloxHttp {
     return lane;
   }
 
-  async #waitTurn(lane: Lane): Promise<void> {
+  async #waitTurn(lane: Lane, url: string): Promise<void> {
+    const deadline = this.#deadline.getStore() ?? Infinity;
+    const outOfTime = () => new RobloxError("Tempo da etapa esgotado à espera de cota", 429, url);
     for (;;) {
       const now = Date.now();
+      if (now >= deadline) throw outOfTime();
       if (now >= lane.windowEnd) {
         if (lane.capacity != null && !lane.hit && lane.sent >= lane.capacity) lane.capacity++;
         if (!lane.hit) lane.starved = 0;
@@ -97,6 +120,7 @@ export class RobloxHttp {
         if (at > now) await sleep(at - now);
         return;
       }
+      if (lane.windowEnd >= deadline) throw outOfTime();
       await sleep(lane.windowEnd - now + 50 + Math.random() * 150);
     }
   }
@@ -131,7 +155,7 @@ export class RobloxHttp {
 
     for (let attempt = 0; ; attempt++) {
       if (Date.now() < lane.closedUntil) throw new RobloxError("Cota esgotada por alguns minutos", 429, url);
-      await this.#waitTurn(lane);
+      await this.#waitTurn(lane, url);
       this.stats.requests++;
       let failure: RobloxError;
       let backoff = 500 * 2 ** attempt * (0.75 + Math.random() * 0.5);
