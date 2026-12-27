@@ -4,7 +4,8 @@ import * as echarts from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
 import ptBR from "echarts/i18n/langPT-br-obj.js";
 import { CanvasRenderer } from "echarts/renderers";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { ChartHost } from "../components/chart-tools.tsx";
 
 echarts.use([BarChart, LineChart, ScatterChart, HeatmapChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, MarkLineComponent, VisualMapComponent, CanvasRenderer]);
 // Meses em minúscula, como se escreve em português.
@@ -53,6 +54,7 @@ export function Chart({ option, height, label, onClick, busy }: ChartProps) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const click = useRef(onClick);
+  const register = useContext(ChartHost);
   click.current = onClick;
 
   useEffect(() => {
@@ -61,12 +63,14 @@ export function Chart({ option, height, label, onClick, busy }: ChartProps) {
     instance.on("click", (params) => click.current?.(params as never));
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(host.current!);
+    register?.({ image: () => instance.getDataURL({ pixelRatio: 2, excludeComponents: ["dataZoom"], backgroundColor: INK.surface }) });
     return () => {
+      register?.(null);
       observer.disconnect();
       instance.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [register]);
 
   useEffect(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -4,8 +4,9 @@ import { AgeScatter, TimeArea } from "../charts/game-charts.tsx";
 import { BarList, Delta, Empty, GameLink, Loading, Panel, Score, Spark, SplitBar, Tabs, gameTitle, Icon } from "../components/ui.tsx";
 import { OpportunityCard } from "../components/opportunity.tsx";
 import { useCatalog, useGenres, useMarket, useMeta, useOverview, useTrends } from "../lib/data.ts";
-import { age, dateTime, dec, int, pct, short } from "../lib/format.ts";
-import { go, href } from "../lib/state.ts";
+import { age, dateTime, dateUtc, dec, int, pct, short } from "../lib/format.ts";
+import { explore, go, href } from "../lib/state.ts";
+import { queryGames } from "../../../shared/query.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 
 export default function Painel() {
@@ -44,6 +45,16 @@ export default function Painel() {
         <div className="cards">{emerging.slice(0, 8).map((g) => <EmergingCard key={g.id} game={g} />)}</div>
         {!emerging.length && <Empty title="Nenhum jogo passou no corte agora">O corte pede de 30 a 8 mil jogadores, tração alta e até 150 dias de vida, ou uma aceleração forte.</Empty>}
       </Panel>
+
+      <div className="grid">
+        <Biggest rows={catalog.rows} />
+        <Panel title="Jogos por faixa de público" source="calculated" className="span-5" sub="Quantos jogos existem em cada tamanho e que parte dos jogadores fica com eles."
+          table={{ head: ["Jogadores", "Jogos", "Jogando agora", "Parte do público"], rows: overview.ccuBuckets.map((b) => [b.label, int(b.games), int(b.ccu), pct(b.ccu / Math.max(t.ccu, 1), 1)]) }}>
+          <BarList format={(v) => (v < 0.001 ? "< 0,1%" : pct(v, v < 0.01 ? 1 : 0))} rows={[...overview.ccuBuckets].reverse().filter((b) => b.games > 0).map((b) => ({
+            key: b.label, label: `${b.label} jogadores`, value: b.ccu / Math.max(t.ccu, 1), note: `${int(b.games)} ${b.games === 1 ? "jogo" : "jogos"}`,
+          }))} />
+        </Panel>
+      </div>
 
       <div className="grid">
         <Panel title="Onde estão os jogos novos com público" source="verified" className="span-7" sub="Cada ponto é um jogo. Clique para abrir."
@@ -88,7 +99,7 @@ function MarketPanel({ overview }: { overview: Overview }) {
         ? `Média diária de ${int(overview.marketLongPanel)} jogos com histórico completo no período, com dados importados.`
         : `Soma dos mesmos ${int(overview.marketPanel)} jogos com 500 ou mais jogadores, hora a hora.`}
       actions={hasLong && <Tabs label="Resolução" value={view} onChange={setView} options={[["hour", "Por hora"], ["day", "Por dia"]]} />}
-      table={points.length >= 2 ? { head: ["Horário", "Jogadores"], rows: [...points].reverse().slice(0, 200).map((p) => [dateTime(p.t), int(p.ccu)]) } : undefined}>
+      table={points.length >= 2 ? { head: [day ? "Dia" : "Horário", "Jogadores"], rows: [...points].reverse().slice(0, 200).map((p) => [day ? dateUtc(p.t) : dateTime(p.t), int(p.ccu)]) } : undefined}>
       {points.length >= 2
         ? <TimeArea points={points} daily={day} name={day ? "média de jogadores" : "jogadores"} height={300} />
         : <Empty title="A linha do tempo começou agora">Primeira leitura em {dateTime(meta?.firstSnapshotAt)}. A partir da segunda hora de coleta o gráfico se desenha sozinho.</Empty>}
@@ -114,6 +125,23 @@ function Movers({ overview, pick }: { overview: Overview; pick: (ids: number[]) 
         <ul className="list">{list.slice(0, 8).map((g) => <li key={g.id}><GameLink game={g} /><b>{short(g.ccu)}</b><Delta value={g.g24 ?? g.g7} /></li>)}</ul>
       ) : waiting ? <Empty title="Aguardando 2 dias de leitura">Comparar horários diferentes criaria altas falsas. Até lá, veja os emergentes, que usam idade, público e ritmo de visitas.</Empty>
         : <Empty title="Nada relevante neste sentido">Nenhum jogo variou mais de 3%.</Empty>}
+    </Panel>
+  );
+}
+
+const SIZES = {
+  ccu: { label: "Jogando", sub: "Última leitura de cada jogo." },
+  visits: { label: "Visitas", sub: "Total desde a criação. Favorece jogos antigos." },
+  favorites: { label: "Favoritos", sub: "Total desde a criação." },
+} as const;
+
+function Biggest({ rows }: { rows: GameRow[] }) {
+  const [key, setKey] = useState<keyof typeof SIZES>("ccu");
+  const top = useMemo(() => queryGames(rows, { sort: key, size: 8 }).rows, [rows, key]);
+  return (
+    <Panel title="Maiores jogos" source="verified" className="span-7" sub={SIZES[key].sub}
+      actions={<><Tabs label="Medida" value={key} onChange={setKey} options={[["ccu", "Jogando"], ["visits", "Visitas"], ["favorites", "Favoritos"]]} /><button className="ghost" onClick={() => explore({ sort: key })}>Ver todos</button></>}>
+      <ol className="list ranked">{top.map((g, i) => <li key={g.id}><i>{i + 1}</i><GameLink game={g} size={32} /><b>{short(g[key])}</b><Delta value={g.g7 ?? g.g24} /></li>)}</ol>
     </Panel>
   );
 }

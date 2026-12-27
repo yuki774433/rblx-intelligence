@@ -1,10 +1,13 @@
 import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
+import { lifeStages } from "../../../shared/lifecycle.ts";
+import type { LifeEntry, LifeStage } from "../../../shared/lifecycle.ts";
+import { GENRES } from "../../../shared/taxonomy.ts";
 import type { GameRow, NamePattern, TagMove, Trends } from "../../../shared/types.ts";
 import { TimeArea } from "../charts/game-charts.tsx";
 import { BarList, Delta, Empty, GameLink, Loading, Panel, Score, Spark, StageTag, Tabs } from "../components/ui.tsx";
 import { useCatalog, useTrends } from "../lib/data.ts";
-import { age, date, dateUtc, dec, int, month, pct, short, signed } from "../lib/format.ts";
+import { age, date, dateUtc, dayMonth, dec, int, month, pct, short, signed } from "../lib/format.ts";
 import { explore, href } from "../lib/state.ts";
 import { Columns, GameTable } from "./genero.tsx";
 
@@ -20,11 +23,13 @@ export default function Tendencias() {
         <p>O que está nascendo, o que está subindo e quanto tempo costuma durar.</p>
       </div>
       <Emerging rows={pick(data.emerging)} />
+      <LifeCycle trends={data} />
       <Patterns patterns={data.patterns} pick={pick} />
       <Moves moves={data.moves} />
       <Series trends={data} />
       <Episodes trends={data} />
       <Durability trends={data} />
+      <Since trends={data} pick={pick} />
       <Waves trends={data} />
     </>
   );
@@ -118,6 +123,56 @@ function Moves({ moves }: { moves: TagMove[] }) {
           key: m.tag, label: m.label, value: ready ? trend(m)! : m.novelty!, href: link(m), note: `${int(m.games)} jogos, ${short(m.ccu)} jogando`,
         }))} />
       ) : <Empty title="Sem grupos suficientes para comparar" />}
+    </Panel>
+  );
+}
+
+const GENRE_TAGS = new Set(GENRES.map((g) => g.id));
+const STAGES: { stage: LifeStage; label: string; help: string; note: (e: LifeEntry) => string }[] = [
+  { stage: "comecando", label: "Começando", help: "Onda com até 14 dias e auge nos últimos 5", note: (e) => `${signed(e.episode!.peakGrowth)} desde ${dayMonth(e.episode!.started)}` },
+  { stage: "subindo", label: "No embalo", help: "Onda com mais de 14 dias que ainda está no auge", note: (e) => `${signed(e.episode!.peakGrowth)} em ${e.episode!.days} dias` },
+  { stage: "perdendo", label: "Passou do auge", help: "Auge há mais de 5 dias, sem devolver metade do ganho", note: (e) => `auge em ${dayMonth(e.episode!.peakDay)}, hoje em ${pct(e.ofPeak)} dele` },
+  { stage: "acabou", label: "Esfriou", help: "Devolveu metade do ganho ou mais nos últimos 30 dias", note: (e) => `durou ${e.episode!.days} dias, até ${dayMonth(e.episode!.ended!)}` },
+  { stage: "estavel", label: "Estável", help: "Nenhuma onda no período e variação pequena", note: (e) => `${pct(e.share, 1)} do mercado` },
+];
+
+function LifeCycle({ trends }: { trends: Trends }) {
+  const stages = useMemo(() => lifeStages(trends), [trends]);
+  const [all, setAll] = useState(false);
+  const longest = Math.max(...STAGES.map((s) => stages[s.stage].length));
+  if (!longest) return null;
+  const days = trends.tagSeries[0]?.points.length ?? 0;
+  const open = (e: LifeEntry) => (GENRE_TAGS.has(e.tag) ? <a href={href("genero", e.tag)}>{e.label}</a> : <button onClick={() => explore({ theme: e.tag })}>{e.label} <small>tema</small></button>);
+  return (
+    <Panel title="Ciclo de vida das tendências" source="calculated" sub={`Em que ponto está cada gênero e tema, pela fatia do mercado nos últimos ${days} dias, com histórico importado. Descreve o que já aconteceu, não o que vem depois.`}
+      table={{ head: ["Gênero ou tema", "Fase", "Jogos medidos", "Fatia hoje", "Parte do auge"], rows: STAGES.flatMap((s) => stages[s.stage].map((e) => [e.label, s.label, int(e.games), pct(e.share, 2), pct(e.ofPeak)])) }}>
+      <div className="board">
+        {STAGES.map(({ stage, label, help, note }) => (
+          <section key={stage} className={`life-${stage}`}>
+            <h3 title={help}>{label} <em>{stages[stage].length}</em></h3>
+            <ul>{stages[stage].slice(0, all ? undefined : 7).map((e) => <li key={e.tag}>{open(e)}<small>{note(e)}</small></li>)}</ul>
+            {!stages[stage].length && <p className="quiet">Nenhum agora</p>}
+          </section>
+        ))}
+      </div>
+      {longest > 7 && <button className="link" onClick={() => setAll(!all)}>{all ? "Mostrar menos" : "Mostrar todos"}</button>}
+    </Panel>
+  );
+}
+
+function Since({ trends, pick }: { trends: Trends; pick: (ids: number[]) => GameRow[] }) {
+  const [key, setKey] = useState<"growth" | "gained">("growth");
+  const { since } = trends;
+  if (!since) return null;
+  const list = since[key].flatMap((v) => pick([v.id]).map((game) => ({ ...v, game })));
+  return (
+    <Panel title={`Quem mais ganhou visitas desde ${dateUtc(since.from)}`} source="verified"
+      sub={`Contador de visitas de hoje menos o de uma leitura guardada pela versão anterior da plataforma, feita direto no Roblox. Vale para ${int(since.games)} jogos que estão nas duas.${key === "growth" ? " Só entra quem ganhou 1 milhão ou mais." : ""}`}
+      actions={<Tabs label="Ordem" value={key} onChange={setKey} options={[["growth", "Mais multiplicaram"], ["gained", "Mais ganharam"]]} />}>
+      <div className="scroll"><table>
+        <thead><tr><th>Jogo</th><th className="num">Visitas ganhas</th><th className="num">Por dia</th><th className="num">Sobre o que tinha</th><th className="num">Jogando agora</th><th className="num">Idade</th></tr></thead>
+        <tbody>{list.map((v) => <tr key={v.id}><td><GameLink game={v.game} /></td><td className="num"><b>{short(v.gained)}</b></td><td className="num">{short(v.perDay)}</td><td className="num">{v.growth >= 1 ? `${dec(v.growth + 1)}x` : signed(v.growth)}</td><td className="num">{int(v.game.ccu)}</td><td className="num">{age(v.game.ageDays)}</td></tr>)}</tbody>
+      </table></div>
     </Panel>
   );
 }

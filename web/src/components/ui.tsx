@@ -1,10 +1,12 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BadgeCheck, Calculator, ChevronDown, Download, FlaskConical, Sparkles, Table2 } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BadgeCheck, Calculator, ChevronDown, Download, FileDown, FlaskConical, Sparkles, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { GameRow, Provenance, Stage } from "../../../shared/types.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import { clip, NONE, signed } from "../lib/format.ts";
 import { href } from "../lib/state.ts";
+import { ChartHost, ChartTools, downloadTable } from "./chart-tools.tsx";
+import type { ChartHandle } from "./chart-tools.tsx";
 
 export const PROVENANCE: Record<Provenance, { label: string; short: string; help: string; icon: typeof BadgeCheck }> = {
   verified: { label: "Dado verificado", short: "Verificado", help: "Lido direto da API pública do Roblox, sem alteração.", icon: BadgeCheck },
@@ -115,14 +117,18 @@ interface PanelProps {
   className?: string;
   /** Recolhível; abre fechado quando "closed". */
   fold?: "open" | "closed";
+  /** Nome usado nos arquivos baixados, quando o título sozinho não diz do que se trata. */
+  exportTitle?: string;
 }
 
-export function Panel({ title, sub, source, table, actions, children, className = "", fold }: PanelProps) {
+export function Panel({ title, sub, source, table, actions, children, className = "", fold, exportTitle = title }: PanelProps) {
   const [open, setOpen] = useState(fold !== "closed");
   const [asTable, setAsTable] = useState(false);
+  const [chart, setChart] = useState<ChartHandle | null>(null);
+  const box = useRef<HTMLElement>(null);
   const id = useId();
   return (
-    <section className={`panel ${className}`} aria-labelledby={id}>
+    <section ref={box} className={`panel ${className}`} aria-labelledby={id}>
       <header>
         <div className="panel-title">
           <h2 id={id}>
@@ -141,12 +147,14 @@ export function Panel({ title, sub, source, table, actions, children, className 
               <Table2 size={16} aria-hidden /> <span className="wide">{asTable ? "Gráfico" : "Tabela"}</span>
             </button>
           )}
+          {open && asTable && table && <button className="square" title="Baixar tabela em CSV" aria-label={`Baixar tabela: ${title}`} onClick={() => downloadTable(exportTitle, table)}><FileDown size={15} /></button>}
+          {open && chart && <ChartTools chart={chart} title={exportTitle} note={source === "imported" ? "Dados do Roblox Trend Tracker. " : source ? `${PROVENANCE[source].label}. ` : ""} target={box} />}
         </div>
       </header>
       {open && (
         <div className="panel-body">
           {sub && <p className="sub">{sub}</p>}
-          {asTable && table ? <PlainTable data={table} /> : children}
+          <ChartHost value={setChart}>{asTable && table ? <PlainTable data={table} /> : children}</ChartHost>
         </div>
       )}
     </section>

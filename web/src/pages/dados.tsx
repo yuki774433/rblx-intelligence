@@ -20,6 +20,9 @@ const METHOD: [string, string, string][] = [
   ["Vencedores", "calculated", "Os 20% com mais jogadores dentro da própria faixa de idade: até 90 dias, até 1 ano, até 3 anos ou mais. Sem separar por idade, jogo velho pareceria causa de sucesso."],
   ["Fatia do mercado", "calculated", "Público do grupo dividido pelo público de todos os jogos da mesma cesta no mesmo dia. Como todos são lidos juntos, a hora da leitura, o fim de semana e as férias se cancelam."],
   ["Ondas", "calculated", "Começam quando a parte de um gênero no mercado sobe 25% acima do piso de 14 dias e terminam quando ele devolve metade do ganho."],
+  ["Ciclo de vida", "calculated", "Começando: onda com até 14 dias. No embalo: mais de 14 dias e auge nos últimos 5. Passou do auge: auge mais antigo, sem devolver metade do ganho. Esfriou: devolveu metade nos últimos 30 dias. Estável: nenhuma onda e variação de até 15% no período."],
+  ["Lugar no gênero", "calculated", "Posição do jogo entre os jogos ativos do mesmo gênero, medida por medida. Com menos de 12 jogos no subgênero, a comparação usa a família."],
+  ["Leitura de ideia", "hypothesis", `Compara as estreias do gênero (ou do gênero com o tema, se houver 8 jogos ativos) com as da base. Espaço aberto: estreias passam de ${TRACTION_CCU} jogadores ao menos 10% mais vezes que na base e os 3 maiores têm menos de 65% do público. Difícil: 25% menos vezes, ou os 3 maiores com 85% ou mais. O resto é disputado.`],
 ];
 const LIMITS = [
   "A base não tem todos os jogos do Roblox. Ela parte das listas oficiais, de mais de 200 buscas, das listas de 20 países e dos outros jogos de cada criador. Jogos que ninguém joga quase não aparecem, então as taxas de sucesso são mais altas que as reais.",
@@ -67,7 +70,7 @@ export default function Dados() {
         </Panel>
       </div>
       <Panel title="Como cada métrica é feita">
-        <dl className="method">{METHOD.map(([name, of, text]) => <div key={name}><dt>{name} <Source of={of as "calculated"} /></dt><dd>{text}</dd></div>)}</dl>
+        <dl className="method">{METHOD.map(([name, of, text]) => <div key={name}><dt>{name} <Source of={of as "calculated" | "hypothesis"} /></dt><dd>{text}</dd></div>)}</dl>
       </Panel>
       <Panel title="Limites que você precisa saber"><ul className="limits">{LIMITS.map((l) => <li key={l}>{l}</li>)}</ul></Panel>
       <Panel title="Registro de coletas" fold="open" actions={!isStatic && <button className="ghost" onClick={collect}>Coletar agora</button>}>

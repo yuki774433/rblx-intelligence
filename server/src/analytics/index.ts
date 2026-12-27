@@ -10,6 +10,7 @@ import { familyOf } from "../../../shared/taxonomy.ts";
 import { median } from "../../../shared/stats.ts";
 import type { AiReport, ChangeEvent, GameDetail, GameHistory, GameRow, GenreStats, HistoryPoint, MarketReport, Meta, NamePattern, Overview, RunInfo, TagEvidence, Trends } from "../../../shared/types.ts";
 import { buildCatalog } from "./catalog.ts";
+import { earlierReadings } from "./earlier.ts";
 import { buildGenres } from "./genres.ts";
 import { buildInsights, findSimilar } from "./insights.ts";
 import { buildMarket } from "./market.ts";
@@ -124,6 +125,7 @@ export function buildMeta(db: Db, analysis: Analysis, mode: Meta["mode"], versio
       { id: "roblox-charts", label: "Roblox Charts e busca", url: "https://www.roblox.com/charts", role: "Descoberta de jogos e posição nas listas oficiais", provenance: "verified" },
       { id: "roblox-thumbs", label: "Roblox Thumbnails API", url: "https://thumbnails.roblox.com", role: "Ícones e capas", provenance: "verified" },
       ...(imported.n ? [{ id: TRACKER.id, label: TRACKER.label, url: TRACKER.url, role: "Histórico diário de outubro de 2026 até a nossa coleta ficar completa. Projeto aberto que lê a mesma API do Roblox", provenance: "imported" as const }] : []),
+      ...(analysis.trends.since ? [{ id: "earlier", label: "Leituras de novembro de 2026", url: "https://games.roblox.com", role: `Uma leitura de cada jogo feita pela versão anterior desta plataforma na mesma API do Roblox. Serve para medir o ganho de visitas de ${analysis.trends.since.games.toLocaleString("pt-BR")} jogos`, provenance: "verified" as const }] : []),
     ],
     tiers: TIERS.map((t) => ({ tier: t.tier, label: t.label, everyMinutes: Math.max(t.minutes, cycle), games: tiers.get(t.tier)?.n ?? 0, overdue: tiers.get(t.tier)?.late ?? 0 })),
     runs: db.all<RunInfo>("SELECT id, kind, started_at AS startedAt, finished_at AS finishedAt, status, requests, errors, throttled, items, note FROM runs ORDER BY id DESC LIMIT 40"),
@@ -190,6 +192,7 @@ export function gameDetail(db: Db, analysis: Analysis, id: number): GameDetail |
     genreRank: row.genre && position >= 0 ? { tag: row.genre, rank: position + 1, total: peers.length } : null,
     passes: extra.at ? { count: extra.count ?? 0, median: extra.median, min: extra.min, max: extra.max, checkedAt: extra.at } : null,
     hourly: hourlyProfile(db, id, analysis.at),
+    earlier: earlierReadings().get(id) ?? null,
   };
 }
 

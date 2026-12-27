@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Database, Folder, Gauge, Radar, Scale, Search, Store, TrendingUp } from "lucide-react";
+import { Bookmark, Database, Folder, Gauge, Lightbulb, Radar, Scale, Search, Store, TrendingUp } from "lucide-react";
 import { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Meta } from "../../shared/types.ts";
@@ -16,6 +16,7 @@ const Tendencias = lazy(() => import("./pages/tendencias.tsx"));
 const Generos = lazy(() => import("./pages/generos.tsx"));
 const Genero = lazy(() => import("./pages/genero.tsx"));
 const Mercado = lazy(() => import("./pages/mercado.tsx"));
+const Criar = lazy(() => import("./pages/criar.tsx"));
 const Comparar = lazy(() => import("./pages/comparar.tsx"));
 const Lista = lazy(() => import("./pages/lista.tsx"));
 const Dados = lazy(() => import("./pages/dados.tsx"));
@@ -27,6 +28,7 @@ const NAV = [
   { page: "tendencias", label: "Tendências", icon: TrendingUp },
   { page: "generos", label: "Gêneros", icon: Folder },
   { page: "mercado", label: "Mercado", icon: Store },
+  { page: "criar", label: "Criar", icon: Lightbulb },
   { page: "comparar", label: "Comparar", icon: Scale },
   { page: "lista", label: "Minha lista", icon: Bookmark },
   { page: "dados", label: "Dados", icon: Database },
@@ -112,6 +114,7 @@ export function App() {
       case "generos": return <Generos />;
       case "genero": return <Genero key={background.arg} tag={background.arg ?? ""} />;
       case "mercado": return <Mercado />;
+      case "criar": return <Criar arg={background.arg} />;
       case "comparar": return <Comparar />;
       case "lista": return <Lista />;
       case "dados": return <Dados />;

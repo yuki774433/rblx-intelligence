@@ -11,7 +11,7 @@ import { config } from "../config.ts";
 import type { Db } from "../db/index.ts";
 import { errorText, logger } from "../log.ts";
 import { packCatalog } from "../../../shared/catalog.ts";
-import { queryGames } from "../../../shared/query.ts";
+import { parseGameLink, queryGames } from "../../../shared/query.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import type { GameQuery, GameRow, SortKey } from "../../../shared/types.ts";
 
@@ -50,16 +50,6 @@ export function parseGameQuery(input: Record<string, string | undefined>): GameQ
   }
   if (input.dir) query.dir = input.dir === "asc" ? "asc" : "desc";
   return query;
-}
-
-/** Aceita link do jogo, link antigo ou só o número. Devolve o id do lugar ou do universo. */
-export function parseGameLink(text: string): { placeId?: number; universeId?: number } | null {
-  const trimmed = text.trim();
-  const place = trimmed.match(/roblox\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?games\/(\d+)/i) ?? trimmed.match(/[?&]placeId=(\d+)/i);
-  if (place) return { placeId: Number(place[1]) };
-  const universe = trimmed.match(/^universe:(\d+)$/i);
-  if (universe) return { universeId: Number(universe[1]) };
-  return /^\d{4,20}$/.test(trimmed) ? { placeId: Number(trimmed) } : null;
 }
 
 const CSV_COLUMNS: [string, (r: GameRow) => string | number | null][] = [

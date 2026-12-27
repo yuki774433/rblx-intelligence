@@ -19,7 +19,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ["server/**", "shared/**", "web/**", "relatorios/**", "package-lock.json", ".github/**"]
+    paths: ["server/**", "shared/**", "web/**", "relatorios/**", "historico/leituras-*.json", "package-lock.json", ".github/**"]
 
 permissions:
   contents: write
@@ -73,6 +73,7 @@ jobs:
     env:
       NODE_OPTIONS: --disable-warning=ExperimentalWarning
       CYCLE_MINUTES: 60
+      MAX_GAMES: 12000
       IMPORT_HISTORY: ${{ vars.IMPORT_HISTORY || 'on' }}
     steps:
       - uses: actions/checkout@v7

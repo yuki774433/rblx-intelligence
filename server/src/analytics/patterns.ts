@@ -1,6 +1,6 @@
 import { median, quantile, round, sorted, sum } from "../../../shared/stats.ts";
 import type { GameRow, NamePattern } from "../../../shared/types.ts";
-import { cleanName } from "../classify/classifier.ts";
+import { cleanName } from "../../../shared/classify.ts";
 
 /**
  * Descobre padrões de nome que vários criadores estão copiando ("steal a", "grow a", "nights in").

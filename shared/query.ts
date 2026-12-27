@@ -108,3 +108,24 @@ export function queryGames(rows: readonly GameRow[], query: GameQuery): GamePage
     rows: found.slice((page - 1) * size, page * size).map((f) => f.row),
   };
 }
+
+/** Aceita link do jogo, link antigo ou só o número. Devolve o id do lugar ou do universo. */
+export function parseGameLink(text: string): { placeId?: number; universeId?: number } | null {
+  const trimmed = text.trim();
+  const place = trimmed.match(/roblox\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?games\/(\d+)/i) ?? trimmed.match(/[?&]placeId=(\d+)/i);
+  if (place) return { placeId: Number(place[1]) };
+  const universe = trimmed.match(/^universe:(\d+)$/i);
+  if (universe) return { universeId: Number(universe[1]) };
+  return /^\d{4,20}$/.test(trimmed) ? { placeId: Number(trimmed) } : null;
+}
+
+/** O que a pessoa digitou ou colou: nome, link do Roblox ou número do jogo. */
+export function findGames(rows: readonly GameRow[], text: string, size: number): GameRow[] {
+  const link = parseGameLink(text);
+  if (link) {
+    const id = link.placeId ?? link.universeId;
+    const exact = rows.filter((r) => r.placeId === id || r.id === id);
+    if (exact.length || /roblox\.com/i.test(text)) return exact.slice(0, size);
+  }
+  return normalizeText(text) ? queryGames(rows, { q: text, size }).rows : [];
+}

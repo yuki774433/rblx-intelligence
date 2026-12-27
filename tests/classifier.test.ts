@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classify, cleanName } from "../server/src/classify/classifier.ts";
+import { classify, cleanName } from "../shared/classify.ts";
 import { GENRES, familyOf } from "../shared/taxonomy.ts";
 
 const main = (name: string, description = "", l1: string | null = null, l2: string | null = null) => classify({ name, description, genreL1: l1, genreL2: l2 }).genres[0]?.tag;

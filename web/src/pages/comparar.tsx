@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { queryGames } from "../../../shared/query.ts";
+import { findGames } from "../../../shared/query.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import type { GameRow } from "../../../shared/types.ts";
 import { SERIES } from "../charts/chart.tsx";
@@ -76,7 +76,7 @@ export default function Comparar() {
 export function Picker({ rows, chosen, onPick, placeholder = "Adicionar jogo" }: { rows: GameRow[]; chosen: number[]; onPick?: (id: number) => void; placeholder?: string }) {
   const [text, setText] = useState("");
   const query = useDeferredValue(text);
-  const found = query.trim() ? queryGames(rows, { q: query, size: 7 }).rows.filter((r) => !chosen.includes(r.id)) : [];
+  const found = findGames(rows, query, 7).filter((r) => !chosen.includes(r.id));
   const choose = (id: number) => {
     if (onPick) onPick(id);
     else toggle(compareList, id, MAX_COMPARE);

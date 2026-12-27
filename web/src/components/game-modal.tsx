@@ -1,14 +1,16 @@
-import { Bookmark, BookmarkCheck, ExternalLink, Scale, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, ExternalLink, Scale, Stethoscope, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { checkup } from "../../../shared/ideas.ts";
 import { comparePeriods } from "../../../shared/periods.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
-import type { GameDetail, Insight } from "../../../shared/types.ts";
+import type { GameDetail, GameHistory, Insight } from "../../../shared/types.ts";
 import { HistoryChart, PeriodChart } from "../charts/game-charts.tsx";
 import { useCatalog, useDetail, useHistories } from "../lib/data.ts";
 import { age, ago, date, dateTime, dateUtc, dec, int, NONE, pct, short } from "../lib/format.ts";
-import { closeGame, compareList, explore, MAX_COMPARE, toggle, watchlist } from "../lib/state.ts";
+import { closeGame, compareList, explore, href, MAX_COMPARE, toggle, watchlist } from "../lib/state.ts";
 import { Dialog } from "./dialog.tsx";
-import { Delta, Empty, GameLink, GenreLink, Icon, Loading, Score, Source, StageTag, Stat, Tabs, gameTitle } from "./ui.tsx";
+import { Standings } from "./standings.tsx";
+import { Delta, Empty, GameLink, GenreLink, Icon, Loading, Panel, Score, Source, StageTag, Stat, Tabs, gameTitle } from "./ui.tsx";
 
 type Tab = "resumo" | "porque" | "rivais" | "registro";
 const RANGES: [string, string][] = [["24h", "24 h"], ["7d", "7 dias"], ["30d", "30 dias"], ["90d", "90 dias"], ["1a", "1 ano"], ["tudo", "Tudo"]];
@@ -59,6 +61,7 @@ function Content({ detail }: { detail: GameDetail }) {
       </div>
       <div className="modal-body">
         {tab === "resumo" && <Summary detail={detail} />}
+        {tab === "resumo" && <Gallery images={thumbs} name={gameTitle(row.name)} />}
         {tab === "porque" && <Why detail={detail} />}
         {tab === "rivais" && <Rivals detail={detail} />}
         {tab === "registro" && <Log detail={detail} />}
@@ -67,8 +70,48 @@ function Content({ detail }: { detail: GameDetail }) {
   );
 }
 
+/** Imagens que o criador publicou na página do jogo. */
+function Gallery({ images, name }: { images: string[]; name: string }) {
+  const [open, setOpen] = useState<number | null>(null);
+  if (images.length < 2) return null;
+  const step = (by: number) => setOpen((i) => (i == null ? i : (i + by + images.length) % images.length));
+  return (
+    <section>
+      <h3>Imagens oficiais <Source of="verified" /></h3>
+      <div className="gallery">{images.map((src, i) => <button key={src} aria-label={`Ampliar imagem ${i + 1}`} onClick={() => setOpen(i)}><img src={src} alt="" loading="lazy" onError={(e) => { e.currentTarget.parentElement!.hidden = true; }} /></button>)}</div>
+      {open != null && (
+        <Dialog label={`Imagem ${open + 1} de ${name}`} className="viewer" onClose={() => setOpen(null)}>
+          <div onKeyDown={(e) => { if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); }}>
+            <img src={images[open]} alt={`Imagem ${open + 1} de ${name}`} />
+            <footer>
+              <button className="square" aria-label="Imagem anterior" onClick={() => step(-1)}><ChevronLeft size={18} /></button>
+              <span>{open + 1} de {images.length}</span>
+              <button className="square" aria-label="Próxima imagem" autoFocus onClick={() => step(1)}><ChevronRight size={18} /></button>
+              <button className="square" aria-label="Fechar imagem" onClick={() => setOpen(null)}><X size={16} /></button>
+            </footer>
+          </div>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+function historyTable(history: GameHistory): { head: string[]; rows: (string | number)[][] } {
+  const line = (source: string, daily: boolean) => (p: GameHistory["own"][number]) => ({ t: p.t, cells: [daily ? dateUtc(p.t) : dateTime(p.t), int(p.avg), int(p.min), int(p.max), int(p.visits), source] });
+  const rows = [...(history.imported?.points.map(line("Importado", true)) ?? []), ...history.own.map(line("Nossa coleta", history.resolution === "day"))];
+  return { head: ["Quando", "Jogadores", "Mínimo", "Máximo", "Total de visitas", "Fonte"], rows: rows.sort((a, b) => b.t - a.t).map((r) => r.cells) };
+}
+
+/** Posição do jogo na base inteira, pela medida escolhida. */
+function useRank(row: GameDetail["row"], key: "ccu" | "visits") {
+  const rows = useCatalog().data?.rows;
+  return useMemo(() => (rows && row[key] != null ? { place: rows.filter((r) => (r[key] ?? 0) > row[key]!).length + 1, total: rows.length } : null), [rows, row, key]);
+}
+
 function Summary({ detail }: { detail: GameDetail }) {
-  const { row, passes, genreRank } = detail;
+  const { row, passes, genreRank, earlier } = detail;
+  const byCcu = useRank(row, "ccu");
+  const byVisits = useRank(row, "visits");
   const [range, setRange] = useState(row.historySource === "own+imported" ? "90d" : "7d");
   const [metric, setMetric] = useState<"ccu" | "visits">("ccu");
   const { data, error, isPlaceholderData } = useHistories([row.id], range);
@@ -77,7 +120,7 @@ function Summary({ detail }: { detail: GameDetail }) {
   return (
     <>
       <dl className="stats six">
-        <Stat label="Jogando agora" value={int(row.ccu)} note={`Lido ${ago(row.lastAt)}`} />
+        <Stat label="Jogando agora" value={int(row.ccu)} note={<>{byCcu && `nº ${int(byCcu.place)} de ${int(byCcu.total)}. `}Lido {ago(row.lastAt)}</>} />
         <Stat label="24 horas" value={<Delta value={row.g24} empty="Aguardando" />} note={row.g24 != null && row.gImported && row.avg24 == null ? "Ontem contra anteontem, histórico importado" : row.g24 == null ? row.gFirst != null ? <>{<Delta value={row.gFirst} />} em {dec(row.gFirstHours)} h</> : "Precisa de 2 dias de leitura" : `Média de ${int(row.avg24)}`} />
         <Stat label="7 dias" value={<Delta value={row.g7} empty="Aguardando" />} note={row.g7 == null ? "Precisa de 8 dias de leitura" : row.gImported ? "Contra a semana anterior, com histórico importado" : "Contra a semana anterior"} />
         {row.importedPeak && row.importedPeak > (row.peak ?? 0)
@@ -87,13 +130,12 @@ function Summary({ detail }: { detail: GameDetail }) {
         <Stat label="Aprovação" value={row.likePct == null ? "sem dado" : `${dec(row.likePct)}%`} note={`${short(row.up)} a favor, ${short(row.down)} contra`} />
       </dl>
 
-      <div className="chart-head">
-        <Tabs label="Métrica" value={metric} onChange={setMetric} options={[["ccu", "Jogadores"], ["visits", "Visitas por dia"]]} />
-        <Tabs label="Período" value={range} onChange={setRange} options={RANGES} />
-      </div>
+      <Panel title="Histórico" exportTitle={`Histórico de ${gameTitle(row.name)}`} className="history" table={history && points >= 2 ? historyTable(history) : undefined}
+        actions={<><Tabs label="Métrica" value={metric} onChange={setMetric} options={[["ccu", "Jogadores"], ["visits", "Visitas por dia"]]} /><Tabs label="Período" value={range} onChange={setRange} options={RANGES} /></>}>
       {error ? <Loading error={error} /> : !history ? <Loading /> : points < 2
         ? <Empty title="O histórico deste jogo está começando">Primeira leitura em {dateTime(row.firstSeen)}. O gráfico aparece a partir da segunda.</Empty>
         : <HistoryChart history={history} metric={metric} busy={isPlaceholderData} />}
+      </Panel>
       <div className="credits">
         <p><Source of="verified" /> Linha azul: leituras da nossa coleta desde {date(row.firstSeen)}.</p>
         {history?.imported && <p><Source of="imported" /> Linha cinza: média diária do <a href={history.imported.url} target="_blank" rel="noreferrer">{history.imported.source}</a>. Até 14 de dezembro ele lia poucas vezes por dia, então a linha oscila com a hora da leitura.</p>}
@@ -111,12 +153,16 @@ function Summary({ detail }: { detail: GameDetail }) {
           <div><dt>Gênero no Roblox</dt><dd>{[row.og1, row.og2].filter(Boolean).join(" / ") || "Não informado"}</dd></div>
           <div><dt>Criado</dt><dd>{date(row.created)} ({age(row.ageDays)})</dd></div>
           <div><dt>Última atualização</dt><dd>{date(row.updated)} ({ago(row.updated)})</dd></div>
+          <div><dt>Visitas</dt><dd>{int(row.visits)} {byVisits && <small>nº {int(byVisits.place)} da base</small>}</dd></div>
+          {earlier && row.visits != null && row.visits >= earlier.visits && <div><dt>Em {date(earlier.t)} <Source of="verified" note="Leitura guardada pela versão anterior da plataforma, feita direto na API do Roblox." /></dt><dd>{int(earlier.ccu)} jogando <small>+{short(row.visits - earlier.visits)} visitas desde então</small></dd></div>}
           <div><dt>Favoritos</dt><dd>{int(row.favorites)}</dd></div>
+          <div><dt>Curtidas e descurtidas</dt><dd>{int(row.up)} <small>e</small> {int(row.down)}</dd></div>
           <div><dt>Jogadores por servidor</dt><dd>{int(row.maxPlayers)}</dd></div>
           <div><dt>Acesso</dt><dd>{row.price ? `${int(row.price)} Robux` : "Grátis"}</dd></div>
           <div><dt>Passes à venda</dt><dd>{passes ? passes.count === 0 ? "Nenhum" : `${passes.count >= 100 ? "100 ou mais" : passes.count}${passes.median != null ? `, mediana de ${int(passes.median)} Robux` : ""}` : "Ainda não lido"}</dd></div>
           <div><dt>Tempo por visita <Source of="calculated" note="Jogadores simultâneos médios × 1.440 ÷ visitas do dia (Lei de Little)." /></dt><dd>{row.session == null ? "Precisa de 24 h de leitura" : `cerca de ${dec(row.session, 0)} min`}</dd></div>
           <div><dt>Tração <Source of="calculated" /></dt><dd><Score value={row.momentum} tone="heat" /></dd></div>
+          <div><dt>Universe ID e Place ID</dt><dd className="ids">{row.id}<br />{row.placeId}</dd></div>
         </dl>
       </div>
     </>
@@ -165,10 +211,19 @@ function Description({ text }: { text: string }) {
 const KIND: Record<Insight["kind"], string> = { forca: "Pontos fortes", risco: "Riscos", contexto: "Contexto", hipotese: "Hipóteses para testar" };
 
 function Why({ detail }: { detail: GameDetail }) {
+  const { data: catalog } = useCatalog();
+  const place = useMemo(() => (catalog ? checkup(catalog.rows, detail.row, catalog.at) : null), [catalog, detail.row]);
   const groups = (["forca", "risco", "contexto", "hipotese"] as const).map((k) => [k, detail.insights.filter((i) => i.kind === k)] as const).filter(([, l]) => l.length);
   return (
     <>
       <p className="lead">Comparação automática com jogos do mesmo gênero. Mostra associação entre números, não prova a causa do sucesso.</p>
+      {place && (
+        <section>
+          <h3>Lugar entre {int(place.peers)} jogos de {tagLabel(place.scope)} <Source of="calculated" /></h3>
+          <Standings data={place} />
+          <a className="ghost" href={href("criar", `diagnostico-${detail.row.id}`)}><Stethoscope size={15} aria-hidden /> Diagnóstico completo</a>
+        </section>
+      )}
       {!groups.length && <Empty title="Ainda não há o que comparar">Faltam jogos parecidos ou histórico para este jogo.</Empty>}
       <div className="why">
         {groups.map(([kind, list]) => (

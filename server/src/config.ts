@@ -21,6 +21,8 @@ export const config = {
   webDist: resolve(text("WEB_DIST", "dist")),
   /** Relatórios escritos por IA, versionados junto do código. */
   reportsDir: resolve(text("REPORTS_DIR", "relatorios")),
+  /** Leituras reais anteriores a esta coleta, também versionadas. */
+  earlierDir: resolve(text("EARLIER_DIR", "historico")),
   port: int("PORT", 4870),
   host: text("HOST", "127.0.0.1"),
 

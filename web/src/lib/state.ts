@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import type { Idea } from "../../../shared/ideas.ts";
 import type { GameQuery } from "../../../shared/types.ts";
 
 /** Estado pequeno e persistente no navegador. Sem armazenamento disponível, funciona só na sessão. */
@@ -33,6 +34,16 @@ export const compareList = createStore<number[]>("rblx.compare", []);
 export const filters = createStore<GameQuery>("rblx.filters", { sort: "ccu", dir: "desc" });
 /** Pastas abertas na árvore lateral. */
 export const treeOpen = createStore<string[]>("rblx.tree", ["mercado", "lista"]);
+export interface IdeaDraft extends Idea {
+  text: string;
+  name: string;
+  /** A pessoa corrigiu as etiquetas: o texto para de mandar nelas. */
+  manual: boolean;
+}
+export const EMPTY_IDEA: IdeaDraft = { text: "", name: "", genre: null, theme: null, mechanics: [], manual: false };
+/** A mesma ideia passa de "Testar ideia" para "Montar conceito". */
+export const ideaDraft = createStore<IdeaDraft>("rblx.idea", EMPTY_IDEA);
+export const recentSearches = createStore<string[]>("rblx.recent", []);
 export const explorerView = createStore<"table" | "cards">("rblx.view", "table");
 
 export function toggle(store: { set: (f: (ids: number[]) => number[]) => void }, id: number, max = Infinity): void {
@@ -45,7 +56,7 @@ export interface Route {
   arg: string | null;
 }
 
-const PAGES = ["painel", "explorar", "tendencias", "generos", "genero", "mercado", "comparar", "lista", "dados", "jogo"];
+const PAGES = ["painel", "explorar", "tendencias", "generos", "genero", "mercado", "criar", "comparar", "lista", "dados", "jogo"];
 
 function parse(hash: string): Route {
   const text = decodeURIComponent(hash.replace(/^#/, ""));

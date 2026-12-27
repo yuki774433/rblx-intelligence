@@ -6,6 +6,7 @@ import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import { byMonth } from "./patterns.ts";
 import type { DailyPanel } from "./series.ts";
 import { sumDaily } from "./series.ts";
+import { sinceEarlier } from "./earlier.ts";
 
 const ccuOf = (r: GameRow) => r.avg24 ?? r.ccu ?? 0;
 
@@ -176,6 +177,7 @@ export function buildTrends(rows: readonly GameRow[], genres: readonly GenreStat
       tag: g.tag, label: g.label, months: byMonth(active.filter((r) => r.genre === g.tag || r.family === g.tag), now),
     })),
     tagSeries,
+    since: sinceEarlier(rows),
   };
 }
 

@@ -124,6 +124,16 @@ export interface TagEvidence {
   evidence: string;
 }
 
+/** Leitura avulsa feita antes de esta coleta existir. */
+export interface EarlierReading {
+  t: number;
+  ccu: number;
+  visits: number;
+  favorites: number;
+  up: number;
+  down: number;
+}
+
 export interface GameDetail {
   row: GameRow;
   description: string;
@@ -137,6 +147,7 @@ export interface GameDetail {
   genreRank: { tag: string; rank: number; total: number } | null;
   passes: { count: number; median: number | null; min: number | null; max: number | null; checkedAt: number } | null;
   hourly: (number | null)[] | null;
+  earlier: EarlierReading | null;
 }
 
 export interface GenreStats {
@@ -304,6 +315,16 @@ export interface Trends {
   lifetimes: { tag: string; label: string; medianDaysAboveHalf: number | null; finished: number; games: number; durability: number | null; medianAgeTop: number | null }[];
   creationWaves: { tag: string; label: string; months: { m: string; n: number }[] }[];
   tagSeries: { tag: string; label: string; games: number; points: [number, number][] }[];
+  /** Ganho de visitas desde as leituras antigas guardadas no repositório. */
+  since: { from: number; games: number; gained: VisitGain[]; growth: VisitGain[] } | null;
+}
+
+export interface VisitGain {
+  id: number;
+  from: number;
+  gained: number;
+  perDay: number;
+  growth: number;
 }
 
 export interface MarketReport {

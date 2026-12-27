@@ -1,4 +1,5 @@
 import type { Db } from "../db/index.ts";
+import { earlierReadings } from "../analytics/earlier.ts";
 import { config, MINUTE } from "../config.ts";
 import { errorText, logger } from "../log.ts";
 import { RobloxApi } from "../roblox/api.ts";
@@ -75,6 +76,11 @@ export class Collector {
     try {
       // Antes da descoberta: na primeira execução, traz também milhares de jogos já conhecidos.
       if (config.importHistory) await step("histórico importado", 0, () => importHistory(this.store, this.http, startedAt, 200));
+
+      await step("leituras antigas", 0, () => {
+        const known = [...earlierReadings()].map(([universeId, r]) => ({ universeId, playing: r.ccu }));
+        return this.store.addCandidates("leituras antigas", known, startedAt);
+      });
 
       const lastDiscovery = Number(this.db.getMeta("discovery_at") ?? 0);
       const wanted = options.discovery ?? "auto";

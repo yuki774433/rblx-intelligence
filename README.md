@@ -4,10 +4,11 @@ Inteligência de mercado para quem cria jogos no Roblox. A plataforma acompanha 
 
 - **Painel**: tamanho do mercado, maiores altas e quedas, emergentes, público por gênero.
 - **Explorar**: busca e filtros por gênero, tema, mecânica, público, idade e fase, com exportação em CSV.
-- **Tendências**: emergentes, fórmulas de nome que estão sendo copiadas, o que sobe e desce, quanto duram as ondas.
+- **Tendências**: emergentes, ciclo de vida de cada gênero e tema, fórmulas de nome que estão sendo copiadas, o que sobe e desce, quanto duram as ondas.
 - **Gêneros**: 22 famílias e 88 subgêneros com saturação, oportunidade e o motivo de cada nota.
 - **Mercado**: mapa de saturação, oportunidades, o que os vencedores têm a mais, lacunas entre gênero e tema.
 - **Janela do jogo**: descrição, capas, números, histórico interativo, pontos fortes e riscos, concorrentes.
+- **Criar**: testar uma ideia escrita em português, montar um conceito com gênero, tema e mecânicas, e diagnosticar um jogo contra os do mesmo gênero.
 - **Comparar** e **Minha lista**: até 5 jogos lado a lado e uma lista sua, salva no navegador.
 
 ## De onde vêm os números
@@ -23,6 +24,8 @@ Inteligência de mercado para quem cria jogos no Roblox. A plataforma acompanha 
 Um dado que falta aparece como "sem dado" ou "aguardando". Nada é preenchido com estimativa.
 
 O histórico entre outubro e dezembro de 2026 vem do [Roblox Trend Tracker](https://github.com/Smoove061/roblox-trend-tracker), um projeto aberto que lê a mesma API. Ele fica em tabela separada e aparece identificado nos gráficos. Para não usar, crie a variável `IMPORT_HISTORY` com o valor `off` (em *Settings → Secrets and variables → Actions → Variables*).
+
+As leituras de 18 e 19 de novembro de 2026 em `historico/leituras-2026-11.json` foram feitas pela versão anterior da plataforma, direto na API do Roblox. Elas servem para medir quantas visitas cada jogo ganhou desde então.
 
 ## Rodando no GitHub, sem computador ligado
 
@@ -65,7 +68,7 @@ Para aproveitar o histórico do GitHub, baixe o arquivo mais novo da *release* `
 | `PORT` | 4870 | Porta do site |
 | `HOST` | 127.0.0.1 | Use `0.0.0.0` para abrir na rede; nesse caso defina `ADMIN_TOKEN` |
 | `DB_PATH` | data/rblx.db | Local do banco |
-| `MAX_GAMES` | 10000 | Teto de jogos acompanhados |
+| `MAX_GAMES` | 10000 | Teto de jogos acompanhados. No GitHub está em 12000 |
 | `CYCLE_MINUTES` | 15 | Intervalo entre ciclos |
 | `RAW_RETENTION_DAYS` | 14 | Dias de leituras completas; depois viram médias por hora |
 | `HOURLY_RETENTION_DAYS` | 120 | Dias de médias por hora; depois viram resumos diários, guardados para sempre |
@@ -81,6 +84,7 @@ server/     coletor, banco SQLite, classificador, análises, API e exportação
   analytics/  crescimento, tração, saturação, oportunidade, ondas, padrões
 web/        interface em React; a mesma lê a API ou os arquivos estáticos
 relatorios/ leituras do mercado escritas por IA, um arquivo por data
+historico/  resumo diário do mercado e leituras reais anteriores a esta coleta
 tests/      testes com um Roblox simulado
 ```
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { FakeRoblox } from "./helpers/fake-roblox.ts";
 import { fakeGame, startFakeRoblox } from "./helpers/fake-roblox.ts";
+import { parseGameLink } from "../shared/query.ts";
 
 // A configuração é lida uma vez, na importação: o ambiente vem antes dos módulos.
 let fake: FakeRoblox;
@@ -27,7 +28,7 @@ before(async () => {
   const web = join(work, "web");
   mkdirSync(web);
   writeFileSync(join(web, "index.html"), '<html data-mode="live"></html>');
-  Object.assign(process.env, { ROBLOX_BASE_OVERRIDE: fake.url, ROBLOX_MIN_GAP_MS: "1", WEB_DIST: web, CYCLE_MINUTES: "15" });
+  Object.assign(process.env, { ROBLOX_BASE_OVERRIDE: fake.url, ROBLOX_MIN_GAP_MS: "1", WEB_DIST: web, CYCLE_MINUTES: "15", EARLIER_DIR: join(work, "historico") });
   modules = await load();
 });
 after(() => fake.close());
@@ -109,7 +110,6 @@ test("CSV importado é lido pelo nome das colunas", () => {
 });
 
 test("links do Roblox em vários formatos", () => {
-  const { parseGameLink } = modules;
   assert.deepEqual(parseGameLink("https://www.roblox.com/games/920587237/Adopt-Me"), { placeId: 920587237 });
   assert.deepEqual(parseGameLink("https://www.roblox.com/pt/games/920587237"), { placeId: 920587237 });
   assert.deepEqual(parseGameLink("920587237"), { placeId: 920587237 });

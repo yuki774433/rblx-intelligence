@@ -16,7 +16,8 @@ export function Dialog({ label, className, onClose, children }: { label: string;
   return (
     <dialog
       ref={ref} aria-label={label} className={className}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      // No React o aviso de uma janela interna chega também à de fora: só a que recebeu o Esc fecha.
+      onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose(); }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       {children}
