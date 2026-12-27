@@ -89,7 +89,7 @@ export class Collector {
 
       await step("leituras antigas", 0, () => {
         const known = [...earlierReadings()].map(([universeId, r]) => ({ universeId, playing: r.ccu }));
-        return this.store.addCandidates("leituras antigas", known, startedAt);
+        return this.store.addCandidates("leituras antigas", known, startedAt, false);
       });
 
       const lastDiscovery = Number(this.db.getMeta("discovery_at") ?? 0);

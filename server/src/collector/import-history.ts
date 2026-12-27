@@ -92,7 +92,7 @@ export async function importHistory(store: Store, http: RobloxHttp, now: number,
       db.run("INSERT OR REPLACE INTO imported_files(source, day, fetched_at, rows) VALUES (?, ?, ?, ?)", TRACKER.id, day, now, rows.length);
     });
     // Os jogos que ele conhece viram candidatos: a ficha e as leituras são sempre nossas.
-    if (rows.length && imported === 0) store.addCandidates("histórico importado", rows.map((r) => ({ universeId: r.id, playing: Math.round(r.avg) })), now);
+    if (rows.length && imported === 0) store.addCandidates("histórico importado", rows.map((r) => ({ universeId: r.id, playing: Math.round(r.avg) })), now, false);
     if (rows.length) imported++;
   }
   if (imported) log.info(`${imported} dias de histórico importados`);

@@ -7,6 +7,13 @@ import type { GameInfo, Votes } from "../roblox/api.ts";
 const NEW_GAME_WATCH = 3 * DAY;
 const YOUNG_GAME = 30 * DAY;
 const MAX_MISSES = 6;
+/** Um jogo do último mês vale o mesmo que um antigo com quatro vezes o público: é onde as tendências nascem. */
+const YOUNG_WEIGHT = 4;
+/** Palpite para candidatos sem público conhecido. Põe os outros jogos de um bom criador perto do começo da fila. */
+const UNKNOWN_PLAYING = 50;
+
+/** Peso de um jogo na disputa por vaga quando a base está cheia. */
+export const meritOf = (playing: number, createdAt: number, now: number): number => playing * (now - createdAt < YOUNG_GAME ? YOUNG_WEIGHT : 1);
 
 /** Decide de quanto em quanto tempo um jogo é lido. */
 export function tierFor(input: { playing: number; now: number; firstSeen: number; created: number; inCharts: boolean }): number {
@@ -62,15 +69,20 @@ export class Store {
     return ids.filter((id) => stale.has(id));
   }
 
-  addCandidates(via: string, found: readonly { universeId: number; playing: number | null }[], now: number): number {
+  /**
+   * "live" diz se o público informado é de agora. Um jogo recusado antes do prazo só volta para a fila
+   * quando reaparece com público bem maior; número de leitura antiga não serve de prova.
+   */
+  addCandidates(via: string, found: readonly { universeId: number; playing: number | null }[], now: number, live = true): number {
     let added = 0;
     this.db.transaction(() => {
       for (const game of found) {
         added += this.db.run(
           `INSERT INTO candidates(universe_id, via, found_at, hint_playing)
-           SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM games WHERE universe_id = ?1)
-           ON CONFLICT(universe_id) DO NOTHING`,
-          game.universeId, via, now, game.playing,
+           SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM games WHERE universe_id = ?1 AND status = 'active')
+           ON CONFLICT(universe_id) DO UPDATE SET via = ?2, found_at = ?3, hint_playing = ?4, attempts = 0, rejected_at = NULL
+             WHERE ?5 AND rejected_at IS NOT NULL AND ?4 >= 20 AND ?4 > 2 * COALESCE(hint_playing, 0)`,
+          game.universeId, via, now, game.playing, live ? 1 : 0,
         );
       }
     });
@@ -79,25 +91,41 @@ export class Store {
 
   takeCandidates(limit: number): number[] {
     return this.db
-      .all<{ id: number }>("SELECT universe_id AS id FROM candidates WHERE rejected_at IS NULL ORDER BY attempts, COALESCE(hint_playing, 0) DESC, found_at LIMIT ?", limit)
+      .all<{ id: number }>("SELECT universe_id AS id FROM candidates WHERE rejected_at IS NULL ORDER BY attempts, COALESCE(hint_playing, ?) DESC, found_at DESC LIMIT ?", UNKNOWN_PLAYING, limit)
       .map((r) => r.id);
   }
 
   /** Jogos sem público suficiente ficam lembrados, para não serem buscados de novo a cada rodada. */
-  rejectCandidates(ids: readonly number[], now: number): void {
+  rejectCandidates(games: readonly { universeId: number; playing: number }[], now: number): void {
     this.db.transaction(() => {
-      for (const id of ids) this.db.run("UPDATE candidates SET rejected_at = ? WHERE universe_id = ?", now, id);
+      for (const game of games) this.db.run("UPDATE candidates SET rejected_at = ?, hint_playing = ? WHERE universe_id = ?", now, game.playing, game.universeId);
       this.db.run("DELETE FROM candidates WHERE rejected_at < ?", now - 10 * DAY);
     });
   }
 
-  /** Com a base cheia, aposenta jogos parados há mais tempo. O histórico deles continua guardado. */
-  makeRoom(slots: number, now: number): number {
-    return this.db.run(
-      `UPDATE games SET status = 'retired' WHERE universe_id IN (
-         SELECT universe_id FROM games WHERE status = 'active' AND tier = 4 AND first_seen_at < ? ORDER BY playing, visits LIMIT ?)`,
-      now - 14 * DAY, slots,
-    );
+  /**
+   * Os jogos com menos a perder se saírem da base, do pior para o melhor. Vale o maior público da última
+   * semana, para ninguém sair por ter sido lido de madrugada. Quem está em lista oficial ou foi pedido
+   * pela pessoa não entra na conta.
+   */
+  weakest(limit: number, now: number): { id: number; merit: number }[] {
+    return this.db
+      .all<{ id: number; playing: number; created_at: number }>(
+        `SELECT universe_id AS id, created_at, MAX(playing, COALESCE((SELECT MAX(d.max) FROM daily d WHERE d.universe_id = g.universe_id AND d.day >= ?), 0)) AS playing
+         FROM games g WHERE status = 'active' AND discovered_via IS NOT 'manual'
+           AND NOT EXISTS (SELECT 1 FROM chart_ranks c WHERE c.universe_id = g.universe_id AND c.last_seen >= ?)`,
+        Math.floor(now / DAY) - 7, now - DAY,
+      )
+      .map((g) => ({ id: g.id, merit: meritOf(g.playing, g.created_at, now) }))
+      .sort((a, b) => a.merit - b.merit)
+      .slice(0, limit);
+  }
+
+  /** Para de ler o jogo. O histórico dele continua guardado, e ele volta se for encontrado com público. */
+  retire(ids: readonly number[]): void {
+    this.db.transaction(() => {
+      for (const id of ids) this.db.run("UPDATE games SET status = 'retired' WHERE universe_id = ?", id);
+    });
   }
 
   countGames(): number {
@@ -181,7 +209,8 @@ export class Store {
         );
         this.db.run("UPDATE candidates SET attempts = attempts + 1 WHERE universe_id = ?", id);
       }
-      this.db.run("DELETE FROM candidates WHERE attempts >= 3");
+      // Lembrado como recusado: apagado, voltaria na rodada seguinte pelas leituras antigas.
+      this.db.run("UPDATE candidates SET rejected_at = ? WHERE attempts >= 3 AND rejected_at IS NULL", now);
     });
   }
 

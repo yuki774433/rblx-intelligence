@@ -26,6 +26,7 @@ const METHOD: [string, string, string][] = [
 ];
 const LIMITS = [
   "A base não tem todos os jogos do Roblox. Ela parte das listas oficiais, de mais de 200 buscas, das listas de 20 países e dos outros jogos de cada criador. Jogos que ninguém joga quase não aparecem, então as taxas de sucesso são mais altas que as reais.",
+  "A base tem um teto de jogos. Quando ela enche, um jogo encontrado com pelo menos o dobro do público toma o lugar do mais parado; jogos com menos de 30 dias entram com um quarto disso. Quem sai para de ser lido e volta se crescer.",
   "O Roblox não informa receita. A plataforma não estima faturamento.",
   "Jogos que saíram do ar antes de a coleta começar não entram em nenhum histórico.",
   "As mecânicas são as que o criador escreveu na descrição. Um jogo pode ter mecânicas que não cita.",

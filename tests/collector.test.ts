@@ -15,7 +15,7 @@ const work = mkdtempSync(join(tmpdir(), "rblx-"));
 async function load() {
   return {
     ...(await import("../server/src/db/index.ts")), ...(await import("../server/src/collector/pipeline.ts")), ...(await import("../server/src/analytics/index.ts")),
-    ...(await import("../server/src/collector/store.ts")), ...(await import("../server/src/collector/import-history.ts")), ...(await import("../server/src/api/app.ts")),
+    ...(await import("../server/src/collector/store.ts")), ...(await import("../server/src/collector/import-history.ts")), ...(await import("../server/src/collector/discover.ts")), ...(await import("../server/src/api/app.ts")),
     ...(await import("../server/src/export.ts")), ...(await import("../shared/history.ts")),
   };
 }
@@ -89,6 +89,48 @@ test("jogo só sai da coleta depois de faltar várias vezes", () => {
   assert.equal(status(), "active");
   store.markMissing([1], now());
   assert.equal(status(), "unavailable");
+});
+
+test("com a base cheia, um jogo em alta toma o lugar do mais parado", () => {
+  const { Db, Store, chooseNewcomers } = modules;
+  const db = new Db(":memory:");
+  const store = new Store(db);
+  const t = now();
+  const old = t - 400 * 86_400;
+  const game = (universeId: number, playing: number, createdAt = old) => ({ universeId, rootPlaceId: universeId, name: `J${universeId}`, description: "", creatorId: 1, creatorName: "c", creatorType: "User" as const, creatorVerified: false, genreL1: null, genreL2: null, maxPlayers: 10, price: null, createdAt, updatedAt: old, playing, visits: 100, favorites: null });
+  store.addCandidates("busca:x", [1, 2, 3, 4, 5].map((universeId) => ({ universeId, playing: null })), t);
+  store.saveReadings([game(1, 10), game(2, 12), game(3, 14), game(4, 6), game(5, 9000), game(6, 5)], new Map(), t);
+  // O 1 está parado agora, mas teve público nesta semana; o 4 está numa lista oficial; o 6 foi pedido por link.
+  db.run("INSERT INTO daily(universe_id, day, hours, avg, min, max) VALUES (1, ?, 5, 300, 10, 700)", Math.floor(t / 86_400) - 1);
+  store.saveChart("em-alta", "Em alta", [4], t);
+
+  const full = chooseNewcomers(store, [game(10, 5000), game(11, 8, t - 86_400), game(12, 20)], 0, 300, t);
+  assert.deepEqual(full.enter.map((g) => g.universeId), [10, 11], "o recém-nascido entra com pouco público; o antigo de 20 não vale o dobro de ninguém");
+  assert.deepEqual(full.leave, [2, 3]);
+  assert.equal(chooseNewcomers(store, [game(10, 5000), game(11, 8, t - 86_400)], 0, 1, t).leave.length, 1, "respeita o limite de trocas");
+  assert.deepEqual(chooseNewcomers(store, [game(12, 20), game(13, 6)], 2, 300, t), { enter: [game(12, 20), game(13, 6)], leave: [] }, "havendo vaga, ninguém sai");
+});
+
+test("jogo recusado ou aposentado volta quando reaparece com público", () => {
+  const { Db, Store } = modules;
+  const db = new Db(":memory:");
+  const store = new Store(db);
+  const t = now();
+  const see = (playing: number, live = true) => store.addCandidates("busca:x", [{ universeId: 1, playing }], t, live);
+  assert.equal(see(10), 1);
+  store.rejectCandidates([{ universeId: 1, playing: 8 }], t);
+  assert.deepEqual(store.takeCandidates(5), []);
+  see(12);
+  see(5000, false);
+  assert.deepEqual(store.takeCandidates(5), [], "variação pequena ou número antigo não reabre");
+  see(400);
+  assert.deepEqual(store.takeCandidates(5), [1]);
+
+  db.run("INSERT INTO games(universe_id, root_place_id, name, created_at, updated_at, first_seen_at) VALUES (2, 2, 'x', 0, 0, 0)");
+  const again = () => store.addCandidates("busca:x", [{ universeId: 2, playing: 900 }], t);
+  assert.equal(again(), 0, "já acompanhado");
+  store.retire([2]);
+  assert.equal(again(), 1);
 });
 
 test("faixas de leitura", () => {

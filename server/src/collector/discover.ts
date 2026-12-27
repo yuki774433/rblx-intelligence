@@ -5,6 +5,7 @@ import type { GameInfo, RobloxApi } from "../roblox/api.ts";
 import { chunk, mapLimit } from "../roblox/http.ts";
 import type { NamePattern } from "../../../shared/types.ts";
 import { SEED_KEYWORDS } from "./keywords.ts";
+import { meritOf } from "./store.ts";
 import type { Store } from "./store.ts";
 
 const log = logger("descoberta");
@@ -118,29 +119,46 @@ export async function discover(api: RobloxApi, store: Store, now: number, option
   return fresh;
 }
 
+/** Com a base cheia: quantos candidatos são avaliados por ciclo e quantos podem tomar o lugar de outro. */
+const REVIEWS = 750;
+const MAX_SWAPS = 300;
+
+/**
+ * Escolhe quem entra. Havendo vaga, entram todos. Com a base cheia, um candidato só toma o lugar de um
+ * jogo que valha menos da metade dele, para os dois não ficarem se revezando.
+ */
+export function chooseNewcomers(store: Store, games: readonly GameInfo[], room: number, swaps: number, now: number): { enter: GameInfo[]; leave: number[] } {
+  const ranked = [...games].sort((a, b) => meritOf(b.playing, b.createdAt, now) - meritOf(a.playing, a.createdAt, now));
+  const enter = ranked.slice(0, Math.max(room, 0));
+  const rivals = ranked.slice(enter.length, enter.length + swaps);
+  const weak = rivals.length ? store.weakest(rivals.length, now) : [];
+  const won = rivals.findIndex((g, i) => !weak[i] || meritOf(g.playing, g.createdAt, now) <= 2 * weak[i].merit);
+  const count = won < 0 ? rivals.length : won;
+  return { enter: [...enter, ...rivals.slice(0, count)], leave: weak.slice(0, count).map((g) => g.id) };
+}
+
 /** Lê a ficha dos candidatos e coloca na base os que valem acompanhar. */
 export async function admitCandidates(api: RobloxApi, store: Store, now: number, limit: number): Promise<number> {
-  const room = config.maxGames - store.countGames();
-  if (room < limit) store.makeRoom(limit - Math.max(room, 0), now);
-  const slots = Math.min(limit, config.maxGames - store.countGames());
-  if (slots <= 0) return 0;
-  const ids = store.takeCandidates(slots);
+  const ids = store.takeCandidates(Math.min(limit, Math.max(config.maxGames - store.countGames(), REVIEWS)));
+  let swaps = MAX_SWAPS;
   let fresh = 0;
   let refused = 0;
   // Grava a cada 500: uma interrupção no meio da carga inicial não perde o que já foi lido.
   for (const part of chunk(ids, 500)) {
     const { items, failed } = await api.games(part);
-    const good = items.filter((g) => worthTracking(g, now));
+    const { enter: good, leave } = chooseNewcomers(store, items.filter((g) => worthTracking(g, now)), config.maxGames - store.countGames(), swaps, now);
     const goodIds = good.map((g) => g.universeId);
     const votes = await api.votes(goodIds);
     fresh += store.saveReadings(good, new Map(votes.items.map((v) => [v.universeId, v])), now).fresh;
+    store.retire(leave);
+    swaps -= leave.length;
     const accepted = new Set(goodIds);
-    store.rejectCandidates(items.filter((g) => !accepted.has(g.universeId)).map((g) => g.universeId), now);
+    store.rejectCandidates(items.filter((g) => !accepted.has(g.universeId)), now);
     refused += items.length - good.length;
     const known = new Set([...items.map((g) => g.universeId), ...failed]);
     store.markMissing(part.filter((id) => !known.has(id)), now);
   }
-  if (ids.length) log.info(`${fresh} jogos novos na base`, { avaliados: ids.length, recusados: refused });
+  if (ids.length) log.info(`${fresh} jogos novos na base`, { avaliados: ids.length, recusados: refused, trocados: MAX_SWAPS - swaps });
   return fresh;
 }
 

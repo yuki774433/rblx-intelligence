@@ -70,7 +70,7 @@ Para aproveitar o histórico do GitHub, baixe o arquivo mais novo da *release* `
 | `PORT` | 4870 | Porta do site |
 | `HOST` | 127.0.0.1 | Use `0.0.0.0` para abrir na rede; nesse caso defina `ADMIN_TOKEN` |
 | `DB_PATH` | data/rblx.db | Local do banco |
-| `MAX_GAMES` | 10000 | Teto de jogos acompanhados. No GitHub está em 12000 |
+| `MAX_GAMES` | 10000 | Teto de jogos acompanhados. No GitHub está em 12000. Com a base cheia, jogo em alta toma o lugar do mais parado |
 | `CYCLE_MINUTES` | 15 | Intervalo entre ciclos |
 | `RAW_RETENTION_DAYS` | 14 | Dias de leituras completas; depois viram médias por hora |
 | `HOURLY_RETENTION_DAYS` | 120 | Dias de médias por hora; depois viram resumos diários, guardados para sempre |
