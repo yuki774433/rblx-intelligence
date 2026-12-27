@@ -1,5 +1,6 @@
 import { median, percentileRanker, proportionDiff, round, roundOrNull, sum, wilsonLower } from "../../../shared/stats.ts";
 import { GENRES, MECHANICS, tagLabel, THEMES } from "../../../shared/taxonomy.ts";
+import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import type { Combo, GameRow, GapCell, GenreStats, MarketReport, Opportunity, TagLift } from "../../../shared/types.ts";
 
 const DAY = 86_400;
@@ -169,7 +170,7 @@ function genreOpportunity(g: GenreStats): Opportunity {
   const risks: string[] = [];
   const c = g.components!;
   if (g.entrantSuccess != null && g.entrantCount >= 5) {
-    const line = `${pct(g.entrantSuccess)} dos ${g.entrantCount} lançamentos dos últimos 180 dias passaram de 100 jogadores`;
+    const line = `${pct(g.entrantSuccess)} das ${g.entrantCount} estreias dos últimos 180 dias na base seguram ${TRACTION_CCU} jogadores`;
     (c.entry >= 50 ? why : risks).push(line);
   } else risks.push(`Só ${g.entrantCount} lançamentos recentes para avaliar a entrada`);
   if (g.medianCcu != null && c.demand >= 50) why.push(`Jogo mediano do gênero segura ${num(g.medianCcu)} jogadores`);

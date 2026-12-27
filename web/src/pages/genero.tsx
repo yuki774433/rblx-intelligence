@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
 import { inGenre } from "../../../shared/query.ts";
 import { familyOf, genreDef, MECHANICS, THEMES } from "../../../shared/taxonomy.ts";
+import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import type { GameRow } from "../../../shared/types.ts";
 import { TimeArea } from "../charts/game-charts.tsx";
 import { BarList, Delta, Empty, GameLink, Loading, Panel, Score, Spark, Stat } from "../components/ui.tsx";
@@ -12,7 +13,7 @@ import { VERDICT, VerdictTag } from "./generos.tsx";
 
 const COMPONENTS: [keyof NonNullable<import("../../../shared/types.ts").GenreStats["components"]>, string, string][] = [
   ["demand", "Demanda por jogo", "Público do jogo mediano e dos 10% melhores"],
-  ["entry", "Facilidade de entrar", "Parte das estreias que passa de 100 jogadores"],
+  ["entry", "Facilidade de entrar", `Parte das estreias que segura ${TRACTION_CCU} jogadores`],
   ["openness", "Abertura", "Quanto do público não está preso nos 3 maiores"],
   ["growth", "Movimento", "Crescimento e peso dos jogos novos"],
   ["engagement", "Engajamento", "Aprovação e tempo por visita"],

@@ -5,7 +5,7 @@ Inteligência de mercado para quem cria jogos no Roblox. A plataforma acompanha 
 - **Painel**: tamanho do mercado, maiores altas e quedas, emergentes, público por gênero.
 - **Explorar**: busca e filtros por gênero, tema, mecânica, público, idade e fase, com exportação em CSV.
 - **Tendências**: emergentes, fórmulas de nome que estão sendo copiadas, o que sobe e desce, quanto duram as ondas.
-- **Gêneros**: 21 famílias e 80 subgêneros com saturação, oportunidade e o motivo de cada nota.
+- **Gêneros**: 22 famílias e 88 subgêneros com saturação, oportunidade e o motivo de cada nota.
 - **Mercado**: mapa de saturação, oportunidades, o que os vencedores têm a mais, lacunas entre gênero e tema.
 - **Janela do jogo**: descrição, capas, números, histórico interativo, pontos fortes e riscos, concorrentes.
 - **Comparar** e **Minha lista**: até 5 jogos lado a lado e uma lista sua, salva no navegador.

@@ -1,4 +1,5 @@
 import { percentileRanker } from "../../../shared/stats.ts";
+import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import type { GameRow, GenreStats, Insight, MarketReport } from "../../../shared/types.ts";
 
 /**
@@ -61,8 +62,8 @@ export function buildInsights(row: GameRow, peers: readonly GameRow[], genre: Ge
   if (days <= 7) add("contexto", days < 1 ? "Atualizado nas últimas 24 h" : `Atualizado há ${Math.round(days)} dias`, enough ? `${pct(fresh)} dos jogos ativos de ${label} foram atualizados nos últimos 7 dias.` : "Atualização recente costuma puxar jogadores de volta.");
   else if (days >= 60) add("risco", `Sem atualização há ${Math.round(days)} dias`, enough ? `${pct(fresh)} dos concorrentes ativos atualizaram na última semana.` : "Jogos parados tendem a perder espaço nas recomendações.");
 
-  if (row.ageDays <= 90 && ccuOf(row) >= 100 && genre?.entrantSuccess != null) {
-    add("forca", "Lançamento acima da média", `Tem ${Math.round(row.ageDays)} dias e já passou de 100 jogadores; só ${pct(genre.entrantSuccess)} dos lançamentos de ${label} conseguem isso.`);
+  if (row.ageDays <= 90 && ccuOf(row) >= TRACTION_CCU && genre?.entrantSuccess != null && genre.entrantCount >= 5) {
+    add("forca", "Lançamento acima da média", `Tem ${Math.round(row.ageDays)} dias e já passou de ${TRACTION_CCU} jogadores. Dos lançamentos de ${label} na base, ${pct(genre.entrantSuccess)} chegaram lá.`);
   }
 
   const lifts = new Map(market.lifts.filter((l) => l.kind === "mechanic" && l.significant && l.diff > 0).map((l) => [l.tag, l]));

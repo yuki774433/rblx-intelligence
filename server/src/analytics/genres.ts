@@ -1,10 +1,10 @@
+import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import { clamp, median, percentileRanker, quantile, round, roundOrNull, sorted, sum } from "../../../shared/stats.ts";
 import { GENRES } from "../../../shared/taxonomy.ts";
 import type { GameRow, GenreStats } from "../../../shared/types.ts";
 import { medianOf } from "./catalog.ts";
 
-/** Um jogo novo "passou do corte" quando segura pelo menos este público simultâneo. */
-export const TRACTION_CCU = 100;
+/** Idade de uma estreia: nova o bastante para contar, velha o bastante para já ter mostrado serviço. */
 const ENTRANT_MAX_AGE = 180;
 /** Tempo mínimo de vida para julgar um lançamento. */
 const ENTRANT_MIN_AGE = 14;

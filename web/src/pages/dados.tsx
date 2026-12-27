@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import type { RunInfo } from "../../../shared/types.ts";
 import { Loading, Panel, PROVENANCE, Source, Stat } from "../components/ui.tsx";
 import { isStatic, post, useMeta } from "../lib/data.ts";
@@ -13,6 +14,7 @@ const METHOD: [string, string, string][] = [
   ["Aceleração", "calculated", "Visitas em 24 h divididas pela média diária da vida inteira do jogo. Acima de 1, o jogo está melhor que a própria história."],
   ["Tração", "calculated", "Nota de 0 a 100 com a posição do jogo entre todos os que têm 10 ou mais jogadores: 30% crescimento de 7 dias, 25% de 24 h, 20% aceleração, 10% jogadores em relação às visitas diárias, 10% juventude, 5% listas oficiais. O que ainda não tem dado sai da conta."],
   ["Gênero, tema e mecânica", "calculated", "Regras de texto sobre nome, descrição e gênero oficial. Cada jogo conta em um gênero principal. A evidência aparece na janela do jogo, na aba Por que funciona."],
+  ["Estreias que vingam", "calculated", `Parte dos jogos de 14 a 180 dias na base que segura ${TRACTION_CCU} jogadores ou mais. Quem nasceu e sumiu sem ser visto não está na base, então a taxa real é menor.`],
   ["Saturação", "calculated", "30% público nos 3 maiores, 30% estreias que não vingam, 25% proporção de jogos novos, 15% jogos por jogador. Cada parte é a posição entre gêneros do mesmo nível."],
   ["Oportunidade", "calculated", "30% estreias que vingam, 25% público do jogo mediano e dos 10% melhores, 20% movimento, 15% abertura, 10% aprovação e tempo por visita. Gêneros com menos de 8 jogos ativos ficam sem nota."],
   ["Vencedores", "calculated", "Os 20% com mais jogadores dentro da própria faixa de idade: até 90 dias, até 1 ano, até 3 anos ou mais. Sem separar por idade, jogo velho pareceria causa de sucesso."],

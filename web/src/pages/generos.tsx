@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
+import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import type { GenreStats } from "../../../shared/types.ts";
 import { Delta, Loading, Score, Source } from "../components/ui.tsx";
 import { useGenres } from "../lib/data.ts";
@@ -22,7 +23,7 @@ const COLS: { key: Key; label: string; help: string; cell: (g: GenreStats) => Re
   { key: "active", label: "Jogos ativos", help: "Com 5 ou mais jogadores", cell: (g) => int(g.active) },
   { key: "medianCcu", label: "Jogo mediano", help: "Metade dos jogos ativos tem mais público que isto", cell: (g) => short(g.medianCcu) },
   { key: "top3Share", label: "Top 3", help: "Parte do público nos três maiores", cell: (g) => pct(g.top3Share) },
-  { key: "entrantSuccess", label: "Estreias que vingam", help: "Jogos de 14 a 180 dias que seguram 100 jogadores ou mais", cell: (g) => (g.entrantCount < 5 ? <span className="none" title={`${g.entrantCount} estreias na base`}>poucas</span> : pct(g.entrantSuccess)) },
+  { key: "entrantSuccess", label: "Estreias que vingam", help: `Jogos de 14 a 180 dias que seguram ${TRACTION_CCU} jogadores ou mais`, cell: (g) => (g.entrantCount < 5 ? <span className="none" title={`${g.entrantCount} estreias na base`}>poucas</span> : pct(g.entrantSuccess)) },
   { key: "novelty", label: "Peso dos novos", help: "Público em jogos com menos de 90 dias, comparado ao mercado. 1 é igual à média", cell: (g) => (g.novelty == null ? NONE : `${dec(g.novelty)}x`) },
   { key: "g7", label: "Tendência", help: "7 dias, ou 24 h enquanto não há uma semana de dados, na mesma cesta de jogos", cell: (g) => <Delta value={g.g7 ?? g.g24} empty="Aguardando" /> },
   { key: "saturation", label: "Saturação", help: "0 a 100, relativa aos outros gêneros", cell: (g) => <Score value={g.saturation} tone="heat" /> },

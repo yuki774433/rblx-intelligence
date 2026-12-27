@@ -2,7 +2,7 @@ import { DAY } from "../config.ts";
 import { clamp, median, percentileRanker, round, sum } from "../../../shared/stats.ts";
 import { GENRES, MECHANICS, tagLabel, THEMES } from "../../../shared/taxonomy.ts";
 import type { GameRow, GenreStats, NamePattern, TagMove, TrendEpisode, Trends } from "../../../shared/types.ts";
-import { TRACTION_CCU } from "./genres.ts";
+import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import { byMonth } from "./patterns.ts";
 import type { DailyPanel } from "./series.ts";
 import { sumDaily } from "./series.ts";
