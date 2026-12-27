@@ -55,7 +55,9 @@ jobs:
             echo "::notice::Repositório privado. Deixe-o público para a coleta rodar sozinha."
             exit 0
           fi
-          if [ "${{ inputs.origem }}" = manual ] || [ "$minutes" -ge 50 ]; then
+          # A cadeia já esperou 45 minutos no ambiente. O agendador só entra quando ela falhou.
+          if [ "${{ inputs.origem }}" = cadeia ]; then limit=35; else limit=60; fi
+          if [ "${{ inputs.origem }}" = manual ] || [ "$minutes" -ge "$limit" ]; then
             echo "coletar=sim" >> "$GITHUB_OUTPUT"
           fi
 
