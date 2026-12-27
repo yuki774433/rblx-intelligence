@@ -78,7 +78,10 @@ jobs:
       MAX_GAMES: 12000
       IMPORT_HISTORY: ${{ vars.IMPORT_HISTORY || 'on' }}
     steps:
+      # A cadeia é agendada 45 minutos antes. Sem o ramo, ela coletaria com o código daquela hora.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
