@@ -10,6 +10,7 @@
   --ink: #e6e7eb; --soft: #a5a8b3; --mute: #868995;
   --blue: #4a7dff; --blue-ink: #8fb0ff; --select: #223a78; --up: #4fc06a; --down: #f0686c; --warn: #f0a23c;
   --radius: 4px; --gap: 8px;
+  --texture: url("./textura.svg");
   --mono: "Source Code Pro Variable", ui-monospace, Consolas, monospace;
   font: 15px/1.45 "Source Sans 3 Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -55,7 +56,8 @@ nav em { min-width: 17px; padding: 0 4px; border-radius: 3px; background: var(--
 .fresh:hover { color: var(--ink); }
 .fresh i { width: 7px; height: 7px; border-radius: 50%; background: var(--up); }
 .fresh.stale i { background: var(--warn); }
-.viewport { grid-area: view; min-width: 0; overflow-y: auto; background: var(--frame); }
+/* A textura fica parada enquanto o conteúdo rola por cima. */
+.viewport { grid-area: view; min-width: 0; overflow-y: auto; background: var(--frame) var(--texture); }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); max-width: 1640px; margin: 0 auto; padding: 8px 8px 40px; }
 .warning { display: flex; align-items: center; gap: 9px; margin: 8px 8px 0; padding: 8px 12px; border-left: 3px solid var(--warn); background: #2b2415; color: #f5cd8d; font-weight: 550; }
 
@@ -280,7 +282,7 @@ dialog::backdrop { background: rgba(8, 9, 12, .66); }
 .titlebar { position: sticky; top: 0; z-index: 3; gap: 8px; padding-right: 4px; } .titlebar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .close { display: grid; place-items: center; width: 26px; height: 26px; margin-left: auto; border-radius: 3px; color: var(--soft); }
 .close:hover { background: #363944; color: var(--ink); }
-.hero { position: relative; min-height: 104px; background: var(--bg); overflow: hidden; }
+.hero { position: relative; min-height: 104px; background: var(--frame) var(--texture); overflow: hidden; }
 .cover { display: block; width: 100%; height: clamp(170px, 32vh, 300px); object-fit: cover; }
 .hero-text { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .cover + .hero-text { position: absolute; inset: auto 0 0; padding-top: 72px; background: linear-gradient(transparent, rgba(16, 17, 21, .94) 74%); }
