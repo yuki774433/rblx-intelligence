@@ -38,6 +38,8 @@ interface Lane {
   /** Janelas seguidas em que quase nada passou. */
   starved: number;
   closedUntil: number;
+  /** Multiplica o intervalo entre pedidos. Sobe a cada erro do servidor e volta a 1 com os acertos. */
+  slow: number;
 }
 
 export interface HttpOptions {
@@ -53,6 +55,8 @@ const MIN_LEARNED = 3;
 const CLOSED_MS = 10 * 60_000;
 /** Abaixo disto por minuto, cada pedido precisa render o máximo. */
 const TIGHT_PER_MINUTE = 10;
+/** Com o servidor instável, o intervalo entre pedidos cresce até este tanto. */
+const MAX_SLOW = 16;
 
 const laneKey = (url: URL) => `${url.host}${url.pathname.split("/").slice(0, 5).map((part) => (/^\d+$/.test(part) ? "#" : part)).join("/")}`;
 
@@ -92,7 +96,7 @@ export class RobloxHttp {
     const key = laneKey(new URL(url));
     let lane = this.#lanes.get(key);
     if (!lane) {
-      lane = { nextAt: 0, windowEnd: 0, windowMs: WINDOW_MS, declared: Infinity, sent: 0, ok: 0, hit: false, capacity: null, starved: 0, closedUntil: 0 };
+      lane = { nextAt: 0, windowEnd: 0, windowMs: WINDOW_MS, declared: Infinity, sent: 0, ok: 0, hit: false, capacity: null, starved: 0, closedUntil: 0, slow: 1 };
       this.#lanes.set(key, lane);
     }
     return lane;
@@ -116,7 +120,7 @@ export class RobloxHttp {
       if (!full) {
         lane.sent++;
         const at = Math.max(now, lane.nextAt);
-        lane.nextAt = at + this.#options.minGapMs;
+        lane.nextAt = at + this.#options.minGapMs * lane.slow;
         if (at > now) await sleep(at - now);
         return;
       }
@@ -167,6 +171,7 @@ export class RobloxHttp {
         this.#readQuota(lane, response.headers.get("x-ratelimit-limit"));
         if (response.ok) {
           lane.ok++;
+          lane.slow = Math.max(1, lane.slow * 0.8);
           return await response.text();
         }
         await response.body?.cancel();
@@ -179,6 +184,8 @@ export class RobloxHttp {
         } else if (response.status < 500 && response.status !== 408) {
           this.stats.errors++;
           throw failure;
+        } else {
+          lane.slow = Math.min(MAX_SLOW, lane.slow * 2);
         }
       } catch (error) {
         if (error instanceof RobloxError) throw error;
@@ -188,7 +195,8 @@ export class RobloxHttp {
         this.stats.errors++;
         throw failure;
       }
-      if (failure.status !== 429) log.warn(`${failure.message} em ${host}; nova tentativa em ${Math.round(backoff)} ms`, { attempt: attempt + 1 });
+      // Um erro solto some na tentativa seguinte. Só vira aviso quando insiste.
+      if (failure.status !== 429 && attempt >= 2) log.warn(`${failure.message} em ${host}; nova tentativa em ${Math.round(backoff)} ms`, { attempt: attempt + 1 });
       if (backoff) await sleep(backoff);
     }
   }

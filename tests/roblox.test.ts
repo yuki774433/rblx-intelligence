@@ -54,6 +54,20 @@ test("cota de um pedido por minuto não segura a etapa além do prazo", async ()
   assert.equal(calls, 1, "com a cota apertada, não gasta pedido com a segunda página");
 });
 
+test("erro do servidor espaça os pedidos seguintes em vez de insistir em rajada", async () => {
+  const at: number[] = [];
+  const fetchImpl = (async () => {
+    at.push(Date.now());
+    return at.length <= 3 ? new Response("", { status: 503 }) : new Response("{}");
+  }) as typeof fetch;
+  const http = new RobloxHttp({ minGapMs: 20, timeoutMs: 2000, fetchImpl });
+  const url = "https://games.roblox.com/v1/games";
+  await Promise.all([http.getJson(url), http.getJson(url), http.getJson(url)]);
+  assert.equal(http.stats.errors, 0, "todos deram certo na segunda tentativa");
+  // Três erros seguidos: o intervalo de 20 ms passa a 160 ms e encolhe a cada acerto.
+  assert.ok(at[4]! - at[3]! >= 100, `esperou ${at[4]! - at[3]!} ms`);
+});
+
 test("o prazo vale só para o trabalho que o pediu", async () => {
   const fetchImpl = (async () => {
     await new Promise((r) => setTimeout(r, 30));
