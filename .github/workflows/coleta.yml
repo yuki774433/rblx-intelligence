@@ -63,7 +63,8 @@ jobs:
 
   coletar:
     needs: vez
-    if: always() && needs.vez.outputs.coletar == 'sim'
+    # Com always(), o botão de cancelar do GitHub não pararia a coleta.
+    if: ${{ !cancelled() && needs.vez.outputs.coletar == 'sim' }}
     runs-on: ubuntu-latest
     # As etapas da coleta têm prazo próprio (LIMITS em pipeline.ts); este é só a última trava.
     timeout-minutes: 80
