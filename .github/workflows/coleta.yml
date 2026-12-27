@@ -3,6 +3,7 @@ name: Coleta e publicação
 # O agendador do GitHub atrasa ou pula a maior parte dos horários. Por isso há duas engrenagens:
 #   1. cadeia: cada coleta agenda a próxima, que espera no ambiente "intervalo" sem ocupar máquina;
 #   2. cron a cada 10 minutos: religa a cadeia se ela parar. Se a última coleta é recente, sai em segundos.
+# Mudança no código não passa por aqui: publicar.yml põe a interface no ar com os dados que já existem.
 on:
   schedule:
     - cron: "3-59/10 * * * *"
@@ -17,9 +18,6 @@ on:
         description: Percorrer todos os termos de busca (mais lento)
         type: boolean
         default: false
-  push:
-    branches: [main]
-    paths: ["server/**", "shared/**", "web/**", "relatorios/**", "historico/leituras-*.json", "package-lock.json", ".github/**"]
 
 permissions:
   contents: write
@@ -57,7 +55,7 @@ jobs:
             echo "::notice::Repositório privado. Deixe-o público para a coleta rodar sozinha."
             exit 0
           fi
-          if [ "$GITHUB_EVENT_NAME" = push ] || [ "${{ inputs.origem }}" = manual ] || [ "$minutes" -ge 50 ]; then
+          if [ "${{ inputs.origem }}" = manual ] || [ "$minutes" -ge 50 ]; then
             echo "coletar=sim" >> "$GITHUB_OUTPUT"
           fi
 
@@ -96,8 +94,12 @@ jobs:
           node server/src/cli.ts backup --out data/copia.db
           .github/scripts/banco.sh enviar
 
+      # O código pode ter mudado durante a coleta. Sem isto, os dados novos sairiam com a interface antiga.
       - name: Gerar o site
         run: |
+          before=$(git rev-parse HEAD)
+          git pull --rebase --quiet || echo "::warning::Código não atualizado. O site sai com a versão do começo da coleta."
+          git diff --quiet "$before" HEAD -- package-lock.json || npm ci --no-audit --no-fund
           npm run build
           node server/src/cli.ts export --out site --journal historico/diario.csv
 
@@ -119,6 +121,9 @@ jobs:
     needs: coletar
     if: always() && needs.coletar.result == 'success'
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
