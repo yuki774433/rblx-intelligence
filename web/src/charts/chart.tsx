@@ -10,9 +10,9 @@ echarts.use([BarChart, LineChart, ScatterChart, HeatmapChart, GridComponent, Too
 // Meses em minúscula, como se escreve em português.
 echarts.registerLocale("PT", { ...ptBR, time: { ...ptBR.time, monthAbbr: ptBR.time.monthAbbr.map((m: string) => m.toLowerCase()) } });
 
-export const SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
-export const INK = { primary: "#f0f0ee", secondary: "#a4a6aa", muted: "#74777d", grid: "#2a2c2f", axis: "#45484d", surface: "#1a1b1d", raised: "#25272a", dim: "#5b5f66" };
-const FONT = '"Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
+export const SERIES = ["#4a7dff", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+export const INK = { primary: "#e6e7eb", secondary: "#a5a8b3", muted: "#7f828e", grid: "#282a32", axis: "#41444f", surface: "#191a1f", raised: "#23242b", dim: "#5b5e6a" };
+const FONT = '"Source Sans 3 Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
 
 const axisBase = {
   axisLine: { show: false, lineStyle: { color: INK.axis } },
@@ -30,9 +30,9 @@ export const axis = {
 };
 
 export const tooltip = (extra: object = {}) => ({
-  backgroundColor: INK.raised, borderColor: "#3a3d41", borderWidth: 1, padding: [9, 12], confine: true, transitionDuration: 0,
+  backgroundColor: INK.raised, borderColor: "#41444f", borderWidth: 1, padding: [9, 12], confine: true, transitionDuration: 0,
   textStyle: { color: INK.primary, fontSize: 13, fontFamily: FONT },
-  extraCssText: "box-shadow:0 8px 24px rgba(0,0,0,.45);border-radius:8px;max-width:320px;white-space:normal;",
+  extraCssText: "box-shadow:0 8px 24px rgba(0,0,0,.45);border-radius:4px;max-width:320px;white-space:normal;",
   axisPointer: { type: "line", lineStyle: { color: INK.secondary, width: 1, type: "solid" }, label: { show: false } },
   ...extra,
 });

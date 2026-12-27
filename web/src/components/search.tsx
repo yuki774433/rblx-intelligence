@@ -1,4 +1,4 @@
-import { Layers, Search, User } from "lucide-react";
+import { Box, Search, User } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { normalizeText, queryGames } from "../../../shared/query.ts";
 import { GENRES } from "../../../shared/taxonomy.ts";
@@ -18,14 +18,14 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
     const rows = data?.rows ?? [];
     const needle = normalizeText(query);
     const games = queryGames(rows, needle ? { q: query, size: 8 } : { sort: "momentum", size: 8 }).rows.map((g) => ({
-      key: `g${g.id}`, icon: <Icon game={g} size={34} />, title: gameTitle(g.name), note: `${short(g.ccu)} jogando, ${g.creator}`, run: () => go("jogo", g.id),
+      key: `g${g.id}`, icon: <Icon game={g} size={24} />, title: gameTitle(g.name), note: `${short(g.ccu)} jogando, ${g.creator}`, run: () => go("jogo", g.id),
     }));
     if (!needle) return games;
     const genres = GENRES.filter((g) => normalizeText(g.label).includes(needle)).slice(0, 3).map((g) => ({
-      key: `t${g.id}`, icon: <Layers size={18} />, title: g.label, note: "Gênero", run: () => go("genero", g.id),
+      key: `t${g.id}`, icon: <Box size={16} />, title: g.label, note: "Gênero", run: () => go("genero", g.id),
     }));
     const creators = [...new Map(rows.filter((r) => normalizeText(r.creator).includes(needle)).map((r) => [r.creatorId, r])).values()].slice(0, 3).map((r) => ({
-      key: `c${r.creatorId}`, icon: <User size={18} />, title: r.creator, note: "Criador", run: () => explore({ creator: r.creatorId }),
+      key: `c${r.creatorId}`, icon: <User size={16} />, title: r.creator, note: "Criador", run: () => explore({ creator: r.creatorId }),
     }));
     return [...genres, ...games, ...creators];
   }, [data, query]);
@@ -40,7 +40,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   return (
     <Dialog label="Buscar" className="palette" onClose={onClose}>
       <label className="palette-input">
-        <Search size={19} aria-hidden />
+        <Search size={15} aria-hidden />
         <input
           autoFocus id="busca-global" type="text" placeholder="Nome do jogo, criador ou gênero" value={text} role="combobox" aria-expanded aria-controls="busca-lista" aria-activedescendant={items[cursor]?.key}
           onChange={(e) => { setText(e.target.value); setCursor(0); }}

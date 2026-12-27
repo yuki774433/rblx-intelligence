@@ -31,6 +31,8 @@ export const MAX_COMPARE = 5;
 export const watchlist = createStore<number[]>("rblx.watch", []);
 export const compareList = createStore<number[]>("rblx.compare", []);
 export const filters = createStore<GameQuery>("rblx.filters", { sort: "ccu", dir: "desc" });
+/** Pastas abertas na árvore lateral. */
+export const treeOpen = createStore<string[]>("rblx.tree", ["mercado", "lista"]);
 export const explorerView = createStore<"table" | "cards">("rblx.view", "table");
 
 export function toggle(store: { set: (f: (ids: number[]) => number[]) => void }, id: number, max = Infinity): void {

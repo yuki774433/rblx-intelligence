@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 # Guarda o banco de dados entre execuções como arquivo de uma release do próprio repositório.
-#   banco.sh baixar  traz a cópia mais nova para data/rblx.db
+#   banco.sh baixar  traz a cópia mais nova para data/rblx.db (na primeira vez, a do ramo semente)
 #   banco.sh enviar  publica uma cópia conferida e só depois apaga as antigas
 set -euo pipefail
 
 TAG=banco
 DB=data/rblx.db
+# Ponto de partida do projeto: um banco já coletado, num ramo à parte. Só é usado quando ainda não há cópia na release.
+semente() {
+  if git fetch -q --depth 1 origin semente 2>/dev/null; then
+    git show FETCH_HEAD:semente.db.zst | zstd -d -q -f -o "$DB"
+    echo "Banco iniciado pelo ramo semente ($(du -h "$DB" | cut -f1))"
+  else
+    echo "Sem cópia e sem ramo semente: a base começa vazia."
+  fi
+}
 list() { gh release view "$TAG" --json assets --jq '.assets[].name' | grep -E '^rblx-[0-9]{8}-[0-9]{6}\.db\.zst$' | sort; }
 
 case "${1:-}" in
@@ -17,11 +26,11 @@ case "${1:-}" in
       grep -q "HTTP 404" erro.txt || { cat erro.txt; exit 1; }
       gh release create "$TAG" --title "Banco de dados" --latest=false \
         --notes "Cópias do banco com todo o histórico coletado. Criadas pela coleta automática; não apague a mais nova."
-      echo "Primeira execução: a base começa vazia."
+      semente
       exit 0
     fi
     newest=$(list | tail -n 1 || true)
-    [ -n "$newest" ] || { echo "A release existe, mas sem cópia: a base começa vazia."; exit 0; }
+    [ -n "$newest" ] || { semente; exit 0; }
     gh release download "$TAG" --pattern "$newest" --dir . --clobber
     zstd -d -q -f --rm "$newest" -o "$DB"
     echo "Banco restaurado de $newest ($(du -h "$DB" | cut -f1))"

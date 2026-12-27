@@ -3,6 +3,7 @@ const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFra
 const dayFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 const timeFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const utcDay = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+const clockFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const utcShort = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 
 export const NONE = "sem dado";
@@ -19,6 +20,7 @@ export const signed = (v: number | null | undefined): string => {
 };
 export const date = (ts: number | null | undefined): string => (ts == null ? NONE : dayFormat.format(ts * 1000));
 export const dateUtc = (ts: number): string => utcDay.format(ts * 1000);
+export const clock = (ts: number): string => clockFormat.format(ts * 1000);
 export const dayMonth = (ts: number): string => utcShort.format(ts * 1000);
 export const dateTime = (ts: number | null | undefined): string => (ts == null ? NONE : timeFormat.format(ts * 1000));
 

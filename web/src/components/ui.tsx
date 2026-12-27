@@ -38,7 +38,7 @@ export function Delta({ value, empty = NONE }: { value: number | null | undefine
 
 export function Icon({ game, size = 40 }: { game: Pick<GameRow, "icon" | "name">; size?: number }) {
   const [broken, setBroken] = useState(false);
-  const style = { width: size, height: size, borderRadius: Math.max(6, size * 0.18) };
+  const style = { width: size, height: size, borderRadius: size < 24 ? 2 : 4 };
   return game.icon && !broken
     ? <img className="icon" src={game.icon} alt="" loading="lazy" decoding="async" style={style} onError={() => setBroken(true)} />
     : <span className="icon blank" style={{ ...style, fontSize: size * 0.42 }} aria-hidden>{game.name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 1).toUpperCase() || "?"}</span>;
@@ -128,7 +128,7 @@ export function Panel({ title, sub, source, table, actions, children, className 
           <h2 id={id}>
             {fold ? (
               <button className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-                <ChevronDown size={18} className={open ? "" : "shut"} aria-hidden /> {title}
+                <ChevronDown size={14} className={open ? "" : "shut"} aria-hidden /> {title}
               </button>
             ) : title}
           </h2>
@@ -142,9 +142,13 @@ export function Panel({ title, sub, source, table, actions, children, className 
             </button>
           )}
         </div>
-        {open && sub && <p className="sub">{sub}</p>}
       </header>
-      {open && (asTable && table ? <PlainTable data={table} /> : children)}
+      {open && (
+        <div className="panel-body">
+          {sub && <p className="sub">{sub}</p>}
+          {asTable && table ? <PlainTable data={table} /> : children}
+        </div>
+      )}
     </section>
   );
 }
@@ -215,7 +219,7 @@ export function BarList({ rows, format, max, diverging }: {
   );
 }
 
-const SHADES = ["#257de0", "#6aabf1", "#1757ac", "#b6d5f8", "#45484d"];
+const SHADES = ["#3d6df0", "#7ea3ff", "#2448b3", "#bccdff", "#41444f"];
 /** Um todo dividido em partes, com a fatia escrita dentro quando cabe. */
 export function SplitBar({ parts, format }: { parts: { label: string; value: number }[]; format: (v: number) => string }) {
   const total = parts.reduce((s, p) => s + p.value, 0) || 1;

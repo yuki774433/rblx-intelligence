@@ -17,7 +17,10 @@ export default function GameModal({ id }: { id: number }) {
   const { data, error } = useDetail(id);
   return (
     <Dialog key={id} label={data ? data.row.name : "Jogo"} className="game-modal" onClose={closeGame}>
-      <button className="close" onClick={closeGame} aria-label="Fechar"><X size={20} /></button>
+      <header className="titlebar">
+        <b>Propriedades</b>{data && <span>Jogo “{gameTitle(data.row.name)}”</span>}
+        <button className="close" onClick={closeGame} aria-label="Fechar"><X size={16} /></button>
+      </header>
       {data ? <Content detail={data} /> : <Loading error={error} />}
     </Dialog>
   );
@@ -35,7 +38,7 @@ function Content({ detail }: { detail: GameDetail }) {
       <div className="hero">
         {thumbs[cover] && <img className="cover" src={thumbs[cover]} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}
         <div className="hero-text">
-          <Icon game={row} size={84} />
+          <Icon game={row} size={72} />
           <div>
             <h1>{gameTitle(row.name)}</h1>
             <p>

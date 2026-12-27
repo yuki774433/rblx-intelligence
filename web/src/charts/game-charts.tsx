@@ -47,7 +47,7 @@ export function HistoryChart({ history, metric, height = 300, busy }: { history:
       xAxis: axis.time(), yAxis: axis.value({ axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
       dataZoom: own.length + imported.length > 60 ? [
         { type: "inside", zoomOnMouseWheel: "ctrl" },
-        { type: "slider", height: 20, bottom: 4, borderColor: "transparent", backgroundColor: "#202225", fillerColor: "rgba(51,140,237,.18)", dataBackground: { lineStyle: { opacity: 0 }, areaStyle: { color: "#3a3d41" } }, selectedDataBackground: { lineStyle: { opacity: 0 }, areaStyle: { color: "#4b5f78" } }, handleStyle: { color: INK.secondary, borderColor: INK.secondary }, moveHandleSize: 0, showDetail: false },
+        { type: "slider", height: 20, bottom: 4, borderColor: "transparent", backgroundColor: "#202127", fillerColor: "rgba(74,125,255,.18)", dataBackground: { lineStyle: { opacity: 0 }, areaStyle: { color: "#34363f" } }, selectedDataBackground: { lineStyle: { opacity: 0 }, areaStyle: { color: "#435a94" } }, handleStyle: { color: INK.secondary, borderColor: INK.secondary }, moveHandleSize: 0, showDetail: false },
       ] : undefined,
       tooltip: tooltip({
         trigger: "axis",
@@ -63,7 +63,7 @@ export function HistoryChart({ history, metric, height = 300, busy }: { history:
         },
       }),
       series: [
-        ...(imported.length ? [{ name: `${history.imported!.source} (média do dia)`, type: "line", data: imported, showSymbol: false, lineStyle: { width: 2, color: "#8b8f96" }, itemStyle: { color: "#8b8f96" }, z: 1 }] : []),
+        ...(imported.length ? [{ name: `${history.imported!.source} (média do dia)`, type: "line", data: imported, showSymbol: false, lineStyle: { width: 2, color: "#8d909c" }, itemStyle: { color: "#8d909c" }, z: 1 }] : []),
         { name: "Nossa coleta", type: "line", data: own, showSymbol: history.own.length < 40, symbolSize: 8, symbol: "circle", lineStyle: { width: 2, color: SERIES[0], join: "round" }, itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, areaStyle: { color: SERIES[0], opacity: 0.1 }, z: 2 },
       ],
     };
@@ -89,10 +89,10 @@ export function PeriodChart({ comparison, height = 240 }: { comparison: PeriodCo
         formatter: (items: { dataIndex: number }[]) => {
           const p = points[items[0]!.dataIndex]!;
           const change = p.paired && p.previous ? `<div class="tip-note">${signed(p.current! / p.previous - 1)}</div>` : `<div class="tip-note">poucas leituras em um dos dias: fora da conta</div>`;
-          return tipRow(SERIES[0]!, int(p.current), dateUtc(p.day * 86_400)) + tipRow("#8b8f96", int(p.previous), dateUtc(p.previousDay * 86_400)) + change;
+          return tipRow(SERIES[0]!, int(p.current), dateUtc(p.day * 86_400)) + tipRow("#8d909c", int(p.previous), dateUtc(p.previousDay * 86_400)) + change;
         },
       }),
-      series: [line("Período anterior", "#8b8f96", (p) => p.previous, 1), line("Período atual", SERIES[0]!, (p) => p.current, 2)],
+      series: [line("Período anterior", "#8d909c", (p) => p.previous, 1), line("Período atual", SERIES[0]!, (p) => p.current, 2)],
     };
   }, [comparison]);
   return <Chart option={option} height={height} label={`Últimos ${comparison.days} dias comparados com os ${comparison.days} anteriores`} />;
@@ -146,7 +146,7 @@ export function AgeScatter({ rows, highlight, onPick, height = 380 }: { rows: Ga
       yAxis: axis.log({ min: 5, axisLabel: { color: INK.secondary, formatter: (v: number) => short(v) } }),
       tooltip: tooltip({ trigger: "item", formatter: (p: { data: { name: string; value: [number, number] } }) => `<b>${esc(p.data.name)}</b><div class="tip-note">${int(p.data.value[1])} jogando, ${int(p.data.value[0])} dias de vida</div>` }),
       series: [
-        { name: "Mercado", type: "scatter", data: rest.map(point), symbolSize: 6, itemStyle: { color: "#6b6f76", opacity: 0.45 }, emphasis: { scale: 2 }, large: false },
+        { name: "Mercado", type: "scatter", data: rest.map(point), symbolSize: 6, itemStyle: { color: "#6d707c", opacity: 0.45 }, emphasis: { scale: 2 }, large: false },
         { name: "Emergentes", type: "scatter", data: live.filter((r) => highlight.has(r.id)).map(point), symbolSize: 11, itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, emphasis: { scale: 1.5 }, z: 3 },
       ],
     };

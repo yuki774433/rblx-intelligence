@@ -1,4 +1,5 @@
-import "@fontsource-variable/geist/index.css";
+import "@fontsource-variable/source-sans-3/index.css";
+import "@fontsource-variable/source-code-pro/index.css";
 import "./styles/app.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";

@@ -173,7 +173,7 @@ function Gaps({ market }: { market: MarketReport }) {
               const v = c[metric] ?? 0;
               const share = c.games ? Math.log10(v + 1) / top : 0;
               return <button key={g + t} disabled={!c.games} title={`${tagLabel(g)} + ${tagLabel(t)}: ${c.games} jogos${c.games ? `, jogo mediano com ${int(c.medianCcu)} jogadores` : ""}`} onClick={() => explore({ genre: g, theme: t })}
-                style={c.games ? { background: `color-mix(in oklab, #9dc8f7 ${Math.round(share * 100)}%, #15243a)`, color: share > 0.62 ? "#0b0b0b" : "#f0f0ee" } : undefined}>{c.games ? short(v) : ""}</button>;
+                style={c.games ? { background: `color-mix(in oklab, #a9c0ff ${Math.round(share * 100)}%, #1a2340)`, color: share > 0.62 ? "#0b0b0b" : "#f0f0ee" } : undefined}>{c.games ? short(v) : ""}</button>;
             }),
           ])}
         </div>
