@@ -1,4 +1,4 @@
-import { percentileRanker } from "../../../shared/stats.ts";
+import { median, percentileRanker } from "../../../shared/stats.ts";
 import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import type { GameRow, GenreStats, Insight, MarketReport } from "../../../shared/types.ts";
 
@@ -51,15 +51,18 @@ export function buildInsights(row: GameRow, peers: readonly GameRow[], genre: Ge
   const trend = row.g7 ?? row.g24;
   const window = row.g7 != null ? "na semana" : "em 24 h";
   if (trend != null && Math.abs(trend) >= 0.1) {
-    const genreTrend = row.g7 != null ? genre?.g7 : genre?.g24;
-    const versus = genreTrend == null ? "" : ` O gênero todo variou ${genreTrend >= 0 ? "+" : ""}${pct(genreTrend)}.`;
-    const alone = genreTrend != null && Math.sign(trend - genreTrend) === Math.sign(trend) && Math.abs(trend - genreTrend) >= 0.1;
-    add(trend > 0 ? "forca" : "risco", `${trend > 0 ? "Alta" : "Queda"} de ${pct(Math.abs(trend))} ${window}`, `${trend > 0 ? "Subiu" : "Caiu"} em horários comparáveis.${versus}${alone ? " O movimento é do jogo, não do mercado." : ""}`);
+    // Contra o jogo típico, e não contra a soma do gênero: num gênero com um líder enorme a soma é o próprio líder.
+    const others = active.filter((r) => r.id !== row.id).map((r) => (row.g7 != null ? r.g7 : r.g24)).filter((v): v is number => v != null);
+    const typical = others.length >= 8 ? median(others) : null;
+    const versus = typical == null ? "" : ` O jogo típico de ${label} variou ${typical > 0 ? "+" : ""}${pct(typical)}.`;
+    const alone = typical != null && Math.sign(trend - typical) === Math.sign(trend) && Math.abs(trend - typical) >= Math.max(0.1, Math.abs(typical) / 2);
+    const alike = typical != null && !alone && Math.sign(typical) === Math.sign(trend);
+    add(trend > 0 ? "forca" : "risco", `${trend > 0 ? "Alta" : "Queda"} de ${pct(Math.abs(trend))} ${window}`, `${trend > 0 ? "Subiu" : "Caiu"} em horários comparáveis.${versus}${alone ? " O movimento é do jogo, não do gênero." : alike ? " O gênero foi junto." : ""}`);
   }
 
   const days = (now - row.updated) / DAY;
   const fresh = active.filter((r) => now - r.updated <= 7 * DAY).length / Math.max(active.length, 1);
-  if (days <= 7) add("contexto", days < 1 ? "Atualizado nas últimas 24 h" : `Atualizado há ${Math.round(days)} dias`, enough ? `${pct(fresh)} dos jogos ativos de ${label} foram atualizados nos últimos 7 dias.` : "Atualização recente costuma puxar jogadores de volta.");
+  if (days <= 7) add("contexto", days < 1 ? "Atualizado nas últimas 24 h" : `Atualizado há ${Math.round(days) === 1 ? "1 dia" : `${Math.round(days)} dias`}`, enough ? `${pct(fresh)} dos jogos ativos de ${label} foram atualizados nos últimos 7 dias.` : "Atualização recente costuma puxar jogadores de volta.");
   else if (days >= 60) add("risco", `Sem atualização há ${Math.round(days)} dias`, enough ? `${pct(fresh)} dos concorrentes ativos atualizaram na última semana.` : "Jogos parados tendem a perder espaço nas recomendações.");
 
   if (row.ageDays <= 90 && ccuOf(row) >= TRACTION_CCU && genre?.entrantSuccess != null && genre.entrantCount >= 5) {

@@ -31,9 +31,9 @@ O arquivo [`coleta.yml`](.github/workflows/coleta.yml) lê o Roblox de hora em h
 1. Deixe o repositório **público** (*Settings → General → Change visibility*). Minutos de Actions e Pages são gratuitos em repositórios públicos.
 2. Em *Settings → Pages*, escolha **GitHub Actions** em *Source*.
 3. Em *Settings → Environments*, crie o ambiente `intervalo`, marque **Wait timer** e coloque **45** minutos. É ele que mantém o ritmo de hora em hora: o agendador do GitHub sozinho pula a maior parte dos horários.
-4. Em *Actions → Coleta e publicação*, clique em **Run workflow**. A primeira execução leva de 30 a 50 minutos.
+4. Em *Actions → Coleta e publicação*, clique em **Run workflow**. Cada execução leva cerca de 20 minutos. O site fica no endereço mostrado em *Settings → Pages*.
 
-A *release* `banco` contém todo o histórico. Não apague o arquivo mais novo.
+A *release* `banco` contém todo o histórico. Não apague o arquivo mais novo. O ramo `semente` guarda o banco inicial e só é usado se a *release* não existir.
 
 ## Rodando no seu computador
 

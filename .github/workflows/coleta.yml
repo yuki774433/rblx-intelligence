@@ -88,8 +88,10 @@ jobs:
       - name: Coletar no Roblox
         run: node server/src/cli.ts collect ${{ inputs.profunda && '--deep' || '' }}
 
-      - name: Guardar o banco
+      # A análise grava no banco o resumo diário dos gêneros e os nomes em alta que a próxima descoberta procura.
+      - name: Analisar e guardar o banco
         run: |
+          node server/src/cli.ts analyze
           node server/src/cli.ts backup --out data/copia.db
           .github/scripts/banco.sh enviar
 

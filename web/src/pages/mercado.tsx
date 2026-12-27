@@ -62,21 +62,21 @@ function Matrix({ genres }: { genres: GenreStats[] }) {
       cx: ((g.saturation! - x.min) / (x.max - x.min)) * Math.min(1090, innerWidth - 110),
       bottom: ((y.max - g.opportunity!) / (y.max - y.min)) * 380 - radius(g) - 2,
     }));
-    const point = (g: GenreStats) => ({
-      value: [g.saturation, g.opportunity], tag: g.tag, name: g.label, g, symbolSize: radius(g) * 2,
-      label: { show: named.has(g.tag), formatter: g.label, position: "top", color: INK.primary, fontSize: 12, distance: 4 },
-    });
+    const point = (g: GenreStats) => ({ value: [g.saturation, g.opportunity], tag: g.tag, name: g.label, g, symbolSize: radius(g) * 2 });
+    const name = (g: GenreStats) => ({ ...point(g), label: { show: true, formatter: g.label, position: "top", color: INK.primary, fontSize: 12, distance: 4, textBorderColor: INK.surface, textBorderWidth: 3 } });
     const good = list.filter((g) => g.verdict === "oportunidade");
     const rest = list.filter((g) => g.verdict !== "oportunidade");
-    const mark = (value: object, name: string) => ({ symbol: "none", silent: true, lineStyle: { color: INK.secondary, type: "dashed", width: 1.5 }, label: { formatter: name, color: INK.secondary, position: "insideEndTop", fontSize: 12 }, data: [value] });
+    const mark = (value: object, name: string, position: string) => ({ symbol: "none", silent: true, lineStyle: { color: INK.secondary, type: "dashed", width: 1.5 }, label: { formatter: name, color: INK.secondary, position, fontSize: 12 }, data: [value] });
     return {
       grid: { left: 8, right: 24, top: 44, bottom: 30, containLabel: true },
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, icon: "circle", textStyle: { color: INK.secondary, fontSize: 13 } },
+      legend: { data: ["Outros", "Leitura: oportunidade"], top: 0, left: 0, itemWidth: 10, itemHeight: 10, icon: "circle", textStyle: { color: INK.secondary, fontSize: 13 } },
       xAxis: axis.value({ ...x, name: "Saturação", nameLocation: "middle", nameGap: 30 }), yAxis: axis.value({ ...y, name: "Oportunidade", nameTextStyle: { color: INK.secondary, align: "left", padding: [0, 0, 0, -30] } }),
       tooltip: tooltip({ trigger: "item", formatter: (p: { data: { g: GenreStats } }) => { const g = p.data.g; return `<b>${esc(g.label)}</b><div class="tip-note">Oportunidade ${g.opportunity}, saturação ${g.saturation}<br>${int(g.ccu)} jogadores em ${int(g.active)} jogos<br>Jogo mediano: ${int(g.medianCcu)}</div>`; } }),
       series: [
-        { name: "Outros", type: "scatter", data: rest.map(point), itemStyle: { color: "rgba(140,144,152,.5)", borderColor: INK.surface, borderWidth: 2 }, markLine: mark({ xAxis: 55 }, "saturação 55") },
-        { name: "Leitura: oportunidade", type: "scatter", data: good.map(point), itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, markLine: mark({ yAxis: 60 }, "nota 60"), z: 3 },
+        { name: "Outros", type: "scatter", data: rest.map(point), itemStyle: { color: "rgba(140,144,152,.5)", borderColor: INK.surface, borderWidth: 2 }, markLine: mark({ xAxis: 55 }, "saturação 55", "end") },
+        { name: "Leitura: oportunidade", type: "scatter", data: good.map(point), itemStyle: { color: SERIES[0], borderColor: INK.surface, borderWidth: 2 }, markLine: mark({ yAxis: 60 }, "nota 60", "insideEndTop"), z: 3 },
+        // Os nomes ficam numa camada própria para nenhuma bolha vizinha cobrir o texto.
+        { type: "scatter", data: list.filter((g) => named.has(g.tag)).map(name), itemStyle: { color: "transparent" }, silent: true, z: 6 },
       ],
     };
   }, [list]);
