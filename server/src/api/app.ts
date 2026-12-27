@@ -112,7 +112,7 @@ export async function createApp(ctx: AppContext): Promise<FastifyInstance> {
   app.get("/api/genres", document("genres", (a) => a.genres));
   app.get("/api/trends", document("trends", (a) => a.trends));
   app.get("/api/market", document("market", (a) => a.market));
-  app.get("/api/ai-reports", () => aiReports(ctx.db));
+  app.get("/api/ai-reports", () => aiReports());
 
   app.get("/api/games", (request) => queryGames(ctx.analysis().rows, parseGameQuery(request.query as Record<string, string>)));
   app.get("/api/games.csv", (request, reply) => {

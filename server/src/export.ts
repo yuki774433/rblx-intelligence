@@ -54,7 +54,7 @@ export function exportSite(db: Db, analysis: Analysis, out: string, version: str
   write("genres.json", analysis.genres);
   write("trends.json", analysis.trends);
   write("market.json", analysis.market);
-  write("ai-reports.json", aiReports(db));
+  write("ai-reports.json", aiReports());
   writeFileSync(join(data, "jogos.csv"), `\uFEFF${toCsv(analysis.rows)}`);
 
   const shards = Array.from({ length: SHARDS }, () => ({ detail: {} as Record<number, unknown>, history: {} as Record<number, PackedHistory> }));

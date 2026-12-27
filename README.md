@@ -80,6 +80,7 @@ server/     coletor, banco SQLite, classificador, análises, API e exportação
   classify/   gênero, tema e mecânica a partir de nome, descrição e gênero oficial
   analytics/  crescimento, tração, saturação, oportunidade, ondas, padrões
 web/        interface em React; a mesma lê a API ou os arquivos estáticos
+relatorios/ leituras do mercado escritas por IA, um arquivo por data
 tests/      testes com um Roblox simulado
 ```
 

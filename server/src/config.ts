@@ -19,6 +19,8 @@ export const DAY = 86_400;
 export const config = {
   dbPath: resolve(text("DB_PATH", "data/rblx.db")),
   webDist: resolve(text("WEB_DIST", "dist")),
+  /** Relatórios escritos por IA, versionados junto do código. */
+  reportsDir: resolve(text("REPORTS_DIR", "relatorios")),
   port: int("PORT", 4870),
   host: text("HOST", "127.0.0.1"),
 

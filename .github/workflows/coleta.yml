@@ -19,7 +19,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ["server/**", "shared/**", "web/**", "package-lock.json", ".github/**"]
+    paths: ["server/**", "shared/**", "web/**", "relatorios/**", "package-lock.json", ".github/**"]
 
 permissions:
   contents: write

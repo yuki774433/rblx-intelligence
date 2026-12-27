@@ -18,6 +18,7 @@ export default function Mercado() {
         <h1>Mercado</h1>
         <p>Onde há espaço, onde está cheio e o que separa os jogos que vingam dos que não vingam.</p>
       </div>
+      <Reports />
       <Matrix genres={genres} />
       <Opportunities market={market} />
       <Lifts market={market} />
@@ -25,7 +26,6 @@ export default function Mercado() {
       <Gaps market={market} />
       <Habits market={market} />
       <Creators market={market} />
-      <Reports />
     </>
   );
 }
@@ -225,8 +225,8 @@ function Reports() {
   if (!data?.length) return null;
   return (
     <>
-      {data.slice(0, 3).map((r, i) => (
-        <Panel key={r.id} title={r.title} source="analysis" fold={i === 0 ? "open" : "closed"} sub={`Escrito por ${r.model} em ${dateTime(r.createdAt)}. ${r.basedOn}`}>
+      {data.slice(0, 3).map((r) => (
+        <Panel key={r.id} title={r.title} source="analysis" fold="closed" sub={`Escrito por ${r.model} em ${dateTime(r.createdAt)}. ${r.basedOn}`}>
           <div className="report">{r.sections.map((s) => <section key={s.heading}><h3>{s.heading} <Source of={s.provenance} /></h3>{s.body.split("\n\n").map((p) => <p key={p}>{p}</p>)}</section>)}</div>
         </Panel>
       ))}

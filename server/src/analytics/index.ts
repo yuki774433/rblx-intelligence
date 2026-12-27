@@ -1,7 +1,9 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { Db } from "../db/index.ts";
 import { DAY, HOUR, MINUTE, TIERS, config } from "../config.ts";
-import { logger } from "../log.ts";
+import { errorText, logger } from "../log.ts";
 import { classifyChanged } from "../classify/classifier.ts";
 import { TRACKER } from "../collector/import-history.ts";
 import { familyOf } from "../../../shared/taxonomy.ts";
@@ -191,6 +193,16 @@ export function gameDetail(db: Db, analysis: Analysis, id: number): GameDetail |
   };
 }
 
-export function aiReports(db: Db): AiReport[] {
-  return db.getDocument<AiReport[]>("ai-reports")?.value ?? [];
+/** Relatórios escritos por IA e guardados no repositório, do mais novo para o mais antigo. Um arquivo ruim não derruba os outros. */
+export function aiReports(): AiReport[] {
+  if (!existsSync(config.reportsDir)) return [];
+  const reports = readdirSync(config.reportsDir).filter((file) => file.endsWith(".json")).flatMap((file) => {
+    try {
+      return [JSON.parse(readFileSync(join(config.reportsDir, file), "utf8")) as AiReport];
+    } catch (error) {
+      log.warn(`Relatório ${file} ignorado: ${errorText(error)}`);
+      return [];
+    }
+  });
+  return reports.sort((a, b) => b.createdAt - a.createdAt);
 }

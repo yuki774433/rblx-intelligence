@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-26-mercado",
+  "createdAt": 1798330800,
+  "model": "Claude Opus 5.6",
+  "title": "Leitura do mercado em 26 de dezembro de 2026",
+  "basedOn": "Baseado nos 10.000 jogos da base, na leitura das 21h17 (Brasília), e no histórico importado desde outubro. Os números não mudam com as coletas seguintes.",
+  "sections": [
+    {
+      "heading": "O público está nos extremos",
+      "provenance": "calculated",
+      "body": "Os 10 maiores jogos têm 27% dos 16,4 milhões de jogadores. Os 9.900 fora do top 100 dividem 48%, e o jogo mediano da maioria dos gêneros fica entre 150 e 400 jogadores.\n\nJogo novo tem espaço: 39% do público está em jogos com até 3 meses. Outros 28% estão em jogos com mais de 3 anos. Quem fica no meio, entre 3 meses e 1 ano, tem só 16%."
+    },
+    {
+      "heading": "O que está puxando os lançamentos",
+      "provenance": "analysis",
+      "body": "Action for Loot, em que uma ação simples leva itens para a sua base, tem 650 mil jogadores e quase nenhum em jogos com mais de 1 ano. O formato usa a mesma ideia do Steal, uma base que rende dinheiro, mas o jogador consegue o item sem tirar de ninguém. No Steal, 80% do público está em três jogos e só 27% das estreias passam de 500 jogadores. No Action for Loot são 64% e 45%.\n\nRagdoll Physics segue o mesmo desenho: 366 mil jogadores, 47% das estreias acima de 500, quase tudo novo. A palavra \"ragdoll\" já aparece no nome de 181 jogos, então a cópia está em curso."
+    },
+    {
+      "heading": "Três lugares que eu testaria primeiro",
+      "provenance": "hypothesis",
+      "body": "Horror é a família com a melhor combinação. O público não está preso nos líderes (os 3 maiores têm 27%), o jogo mediano segura 343 pessoas e 49% das estreias passam de 500. Dentro dela, Anomaly & Night Shift tem demanda forte, mas quase nenhum jogo antigo: pode ser moda, então vale entrar rápido ou não entrar.\n\nOpen World Action tem saturação baixa (22) e 60% do público em jogos com mais de 1 ano. É mais caro de fazer, mas o que dá certo dura.\n\nCombat Tycoon tem poucos concorrentes ativos (27) e um jogo mediano de 379 jogadores, o dobro dos tycoons em geral. A amostra é pequena, de 11 estreias."
+    },
+    {
+      "heading": "Onde eu evitaria entrar agora",
+      "provenance": "analysis",
+      "body": "RNG & Gacha, Merge, Unboxing & Packs e Idle têm muitos lançamentos e poucos que passam de 500 jogadores: 23%, 16%, 17% e 16%. Fishing, Farming & Garden e Pet Games enganam pelo tamanho. Os três líderes de cada um têm de 83% a 93% do público.\n\nFarming & Garden subiu 82% na semana, mas quase tudo é um jogo só: Grow a Garden, com alta de 180%. Fora os três líderes, o jogo mediano do gênero caiu 7%, e só 18% das estreias passam de 500."
+    },
+    {
+      "heading": "O que os vencedores fazem diferente",
+      "provenance": "analysis",
+      "body": "A maior diferença é o ritmo de atualização. 82% dos vencedores atualizaram o jogo na última semana, contra 51% dos demais da mesma idade. Depois vem a aprovação: jogos com 92% ou mais de curtidas estão entre os vencedores 28% das vezes, e os com menos de 60%, só 7%.\n\nMecânicas pesam bem menos. Personalização e cooperação aparecem mais nos vencedores, por 6 e 5 pontos. Tamanho do servidor quase não muda nada.\n\nIsso é associação. Um jogo que já tem público também recebe mais atualizações, porque há dinheiro e motivo para isso."
+    },
+    {
+      "heading": "O que estes números não mostram",
+      "provenance": "analysis",
+      "body": "A leitura é da semana do Natal, quando o público inteiro do Roblox sobe: a mesma cesta de jogos cresceu 21% em 7 dias. Compare gêneros entre si, não com um mês comum.\n\nJogos que nasceram e sumiram sem ninguém ver não estão na base. As taxas de estreias que passam de 500 servem para comparar gêneros, não como a sua chance real. E o Roblox não publica receita: público alto não quer dizer jogo lucrativo."
+    }
+  ]
+}
