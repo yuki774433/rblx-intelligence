@@ -337,7 +337,7 @@ function Report({ row, rows, at }: { row: GameRow; rows: GameRow[]; at: number }
     <>
       <div className="grid">
         <Panel title="Lugar entre os do mesmo gênero" source="calculated" className="span-7"
-          sub={result ? <>Contra {int(result.peers)} jogos ativos de {tagLabel(result.scope)}. À direita do risco, melhor que o jogo mediano.</> : undefined}>
+          sub={result ? <>Contra {int(result.peers)} jogos ativos de {tagLabel(result.scope)}. À direita da linha, melhor que o jogo mediano.</> : undefined}>
           <div className="report-game"><GameLink game={row} size={48} meta={<>{int(row.ccu)} jogando{position && `, nº ${int(position)} em ${tagLabel(row.genre!)}`}</>} />{row.genre && <GenreLink tag={row.genre} />}<StageTag stage={row.stage} /></div>
           {result ? <Standings data={result} /> : <Empty title="Faltam jogos parecidos">São precisos 12 jogos ativos do mesmo gênero para comparar.</Empty>}
         </Panel>

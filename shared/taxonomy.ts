@@ -122,7 +122,7 @@ export const GENRES: GenreDef[] = [
   family("steal", "Steal Games", "Roubar itens dos outros enquanto protege a própria base.", {
     n: /\b(steal(ing)?|rob(bing|bery)?|heist|thief|thieves|raid a|loot)\b/, d: /\b(steal (from )?(other|others|players|brainrots?|their|your friends)|protect your base|lock your base)\b/,
   }),
-  sub("steal", "steal-a", "Steal a…", "Comprar ou roubar itens que geram renda na sua base.", {
+  sub("steal", "steal-a", "Steal a X", "Comprar ou roubar itens que geram renda na sua base.", {
     n: /\bsteal\b/, s: /\bsteal (a|an|the|some|my|and|with|from|or|eggs?|brainrots?|\w+ eggs?)\b|\b(and|to) steal\b/, d: /\b(steal (from )?(other|others|players|brainrots?)|lock (your )?base)\b/,
   }),
   sub("steal", "heist", "Heist & Robbery", "Planejar assaltos e fugir com o dinheiro.", {
@@ -369,7 +369,7 @@ export const GENRES: GenreDef[] = [
   family("puzzle", "Puzzle & Discovery", "Enigmas, salas de fuga e caça a itens escondidos.", {
     n: /\b(puzzles?|riddle|maze|logic|escape room|find the|brain|iq|minesweeper)\b/, d: /\b(puzzles?|solve|riddles?|clues?)\b/, o: ["Puzzle"],
   }),
-  sub("puzzle", "find-the", "Find the…", "Encontrar dezenas de versões escondidas de algo.", {
+  sub("puzzle", "find-the", "Find the X", "Encontrar dezenas de versões escondidas de algo.", {
     n: /\b(find (the|all|every)|scavenger|spot the|hidden)\b/, d: /\b(find (all|the hidden|every)|hidden around|hiding spots?)\b/, o: ["Scavenger Hunt"],
   }),
   sub("puzzle", "escape-room", "Escape Room & Teamwork", "Enigmas em dupla ou equipe para abrir a próxima sala.", {

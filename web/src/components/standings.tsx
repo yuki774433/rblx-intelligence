@@ -16,7 +16,7 @@ const place = (p: number) => (p >= 0.995 ? "No topo" : p <= 0.005 ? "No fim da l
 export const isWeak = (s: Standing) => s.p < 0.35;
 export const isStrong = (s: Standing) => s.p >= 0.7;
 
-/** Onde o jogo está entre os do mesmo gênero: 0 é o último, 100 o primeiro, o risco marca o mediano. */
+/** Onde o jogo está entre os do mesmo gênero: 0 é o último, 100 o primeiro, a linha marca o mediano. */
 export function Standings({ data }: { data: Checkup }) {
   return (
     <ul className="standings">
