@@ -52,6 +52,11 @@ jobs:
           last=$(gh api "repos/$GH_REPO/releases/tags/banco" --jq '[.assets[].created_at] | max // empty' 2>/dev/null || true)
           minutes=$(( last_s = $(date -d "${last:-1970-01-01}" +%s), ($(date +%s) - last_s) / 60 ))
           echo "Última coleta há $minutes min"
+          # Em repositório privado os minutos são limitados: só roda quando alguém pede.
+          if [ "$(gh api "repos/$GH_REPO" --jq .private)" = true ] && [ "${{ inputs.origem }}" != manual ]; then
+            echo "::notice::Repositório privado. Deixe-o público para a coleta rodar sozinha."
+            exit 0
+          fi
           if [ "$GITHUB_EVENT_NAME" = push ] || [ "${{ inputs.origem }}" = manual ] || [ "$minutes" -ge 50 ]; then
             echo "coletar=sim" >> "$GITHUB_OUTPUT"
           fi
