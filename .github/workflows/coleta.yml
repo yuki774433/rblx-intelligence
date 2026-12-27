@@ -126,10 +126,11 @@ jobs:
       - id: pages
         uses: actions/deploy-pages@v5
 
-  # Roda mesmo se a coleta falhar, para uma queda do Roblox não parar o relógio.
+  # Roda mesmo se a coleta falhar, para uma queda do Roblox não parar o relógio, e mesmo se a vez foi
+  # pulada por haver coleta recente: sem isso a cadeia morreria e só o agendador do GitHub a religaria.
   proxima:
     needs: [vez, coletar]
-    if: always() && needs.vez.outputs.coletar == 'sim'
+    if: always() && (needs.vez.outputs.coletar == 'sim' || (inputs.origem == 'cadeia' && needs.vez.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - run: |
