@@ -104,8 +104,11 @@ jobs:
         run: |
           git add historico
           git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Registro diário"
-          git pull --rebase --quiet && git push --quiet
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Registro diário"
+          # O ramo pode ter andado durante a coleta. O registro volta a ser escrito na próxima, então não vale segurar o site.
+          { git pull --rebase --quiet && git push --quiet; } || echo "::warning::O registro do dia não foi enviado desta vez."
 
       - uses: actions/upload-pages-artifact@v5
         with:
