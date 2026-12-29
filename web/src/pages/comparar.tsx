@@ -4,7 +4,7 @@ import { findGames } from "../../../shared/query.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import type { GameRow } from "../../../shared/types.ts";
 import { SERIES } from "../charts/chart.tsx";
-import { CompareChart } from "../charts/game-charts.tsx";
+import { compareViews } from "../charts/game-charts.tsx";
 import { Delta, Empty, Icon, Loading, Panel, Score, StageTag, Tabs, gameTitle } from "../components/ui.tsx";
 import { useCatalog, useHistories } from "../lib/data.ts";
 import { age, ago, date, dec, int, short } from "../lib/format.ts";
@@ -27,6 +27,7 @@ export default function Comparar() {
   const games = ids.flatMap((id) => data?.byId.get(id) ?? []);
   const { data: histories, error, isPlaceholderData } = useHistories(games.map((g) => g.id), range);
   if (!data) return <Loading />;
+  const ready = histories?.some((h) => h.own.length + (h.imported?.points.length ?? 0) > 1);
   const mechanics = [...new Set(games.flatMap((g) => g.mechanics))].map((m) => ({ m, n: games.filter((g) => g.mechanics.includes(m)).length })).sort((a, b) => b.n - a.n);
 
   return (
@@ -43,11 +44,9 @@ export default function Comparar() {
       </div>
       {games.length < 2 ? <Empty title="Escolha pelo menos dois jogos">Busque acima, marque jogos no <a href={href("explorar")}>explorador</a> ou use o botão Comparar na janela de um jogo.</Empty> : (
         <>
-          <Panel title="Jogadores ao longo do tempo" source="verified" sub={mode === "index" ? "Cada jogo começa em 100, para comparar ritmo e não tamanho." : "Leituras da nossa coleta, precedidas pelo histórico importado quando existe."}
+          <Panel title="Jogadores ao longo do tempo" source="verified" views={histories && ready ? compareViews(histories, games, mode === "index", isPlaceholderData) : undefined} sub={mode === "index" ? "Cada jogo começa em 100, para comparar ritmo e não tamanho." : "Leituras da nossa coleta, precedidas pelo histórico importado quando existe."}
             actions={<><Tabs label="Escala" value={mode} onChange={setMode} options={[["abs", "Jogadores"], ["index", "Começa em 100"]]} /><Tabs label="Período" value={range} onChange={setRange} options={[["24h", "24 h"], ["7d", "7 dias"], ["30d", "30 dias"], ["90d", "90 dias"], ["1a", "1 ano"]]} /></>}>
-            {!histories ? <Loading error={error} /> : histories.some((h) => h.own.length + (h.imported?.points.length ?? 0) > 1)
-              ? <CompareChart histories={histories} games={games} indexed={mode === "index"} busy={isPlaceholderData} />
-              : <Empty title="Histórico começando">Os gráficos aparecem a partir da segunda leitura.</Empty>}
+            {!histories ? <Loading error={error} /> : !ready && <Empty title="Histórico começando">Os gráficos aparecem a partir da segunda leitura.</Empty>}
           </Panel>
           <Panel title="Lado a lado" source="calculated">
             <div className="scroll"><table className="side">

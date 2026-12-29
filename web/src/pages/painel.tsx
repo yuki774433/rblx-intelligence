@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import type { GameRow, GenreStats, Overview } from "../../../shared/types.ts";
-import { AgeScatter, TimeArea } from "../charts/game-charts.tsx";
-import { BarList, Delta, Empty, GameLink, Loading, Panel, Score, Spark, SplitBar, Tabs, gameTitle, Icon } from "../components/ui.tsx";
+import { ageViews, timeViews } from "../charts/game-charts.tsx";
+import { categoryViews } from "../charts/kinds.tsx";
+import { useView } from "../components/chart-tools.tsx";
+import { Delta, Empty, GameLink, Loading, Panel, Score, Spark, SplitBar, Tabs, gameTitle, Icon } from "../components/ui.tsx";
 import { OpportunityCard } from "../components/opportunity.tsx";
 import { useCatalog, useGenres, useMarket, useMeta, useOverview, useTrends } from "../lib/data.ts";
 import { age, dateTime, dateUtc, dec, int, pct, short } from "../lib/format.ts";
@@ -49,34 +51,28 @@ export default function Painel() {
       <div className="grid">
         <Biggest rows={catalog.rows} />
         <Panel title="Jogos por faixa de público" source="calculated" className="span-5" sub="Quantos jogos existem em cada tamanho e que parte dos jogadores fica com eles."
-          table={{ head: ["Jogadores", "Jogos", "Jogando agora", "Parte do público"], rows: overview.ccuBuckets.map((b) => [b.label, int(b.games), int(b.ccu), pct(b.ccu / Math.max(t.ccu, 1), 1)]) }}>
-          <BarList format={(v) => (v < 0.001 ? "< 0,1%" : pct(v, v < 0.01 ? 1 : 0))} rows={[...overview.ccuBuckets].reverse().filter((b) => b.games > 0).map((b) => ({
-            key: b.label, label: `${b.label} jogadores`, value: b.ccu / Math.max(t.ccu, 1), note: `${int(b.games)} ${b.games === 1 ? "jogo" : "jogos"}`,
-          }))} />
-        </Panel>
+          table={{ head: ["Jogadores", "Jogos", "Jogando agora", "Parte do público"], rows: overview.ccuBuckets.map((b) => [b.label, int(b.games), int(b.ccu), pct(b.ccu / Math.max(t.ccu, 1), 1)]) }}
+          views={categoryViews({
+            id: "faixas-publico", label: "Público por tamanho de jogo", format: (v) => (v > 0 && v < 0.001 ? "< 0,1%" : pct(v, v < 0.01 ? 1 : 0)), pie: { note: "Cada fatia é a parte dos jogadores que está em jogos desse tamanho.", ordered: true, format: (v) => `${pct(v, 1)} dos jogadores` },
+            rows: [...overview.ccuBuckets].reverse().filter((b) => b.games > 0).map((b) => ({ key: b.label, label: `${b.label} jogadores`, value: b.ccu / Math.max(t.ccu, 1), note: `${int(b.games)} ${b.games === 1 ? "jogo" : "jogos"}` })),
+          })} />
       </div>
 
       <div className="grid">
-        <Panel title="Onde estão os jogos novos com público" source="verified" className="span-7" sub="Cada ponto é um jogo. Clique para abrir."
-          table={{ head: ["Jogo", "Dias de vida", "Jogando"], rows: emerging.map((g) => [gameTitle(g.name), int(g.ageDays), int(g.ccu)]) }}>
-          <AgeScatter rows={catalog.rows} highlight={highlighted} onPick={(id) => go("jogo", id)} />
-        </Panel>
-        <Panel title="Público por gênero" source="calculated" className="span-5" sub="Parte dos jogadores de cada família. Cada jogo conta em um gênero só."
-          actions={<a className="ghost" href={href("generos")}>Explorar</a>}>
-          <GenreShares genres={genres} />
-        </Panel>
+        <Panel title="Onde estão os jogos novos com público" source="verified" className="span-7" sub="Idade de cada jogo e quantos jogadores ele tem."
+          table={{ head: ["Jogo", "Dias de vida", "Jogando"], rows: emerging.map((g) => [gameTitle(g.name), int(g.ageDays), int(g.ccu)]) }}
+          views={ageViews(catalog.rows, highlighted, (id) => go("jogo", id))} />
+        <GenreShares genres={genres} />
       </div>
 
       <div className="grid">
-        <Panel title="Quem fica com o público" source="calculated" className="span-6" sub="Parte dos jogadores por posição no ranking da base.">
-          <SplitBar format={(v) => pct(v)} parts={[
+        <Panel title="Quem fica com o público" source="calculated" className="span-6" sub="Parte dos jogadores por posição no ranking da base."
+          views={splitViews("concentracao", "Público por posição no ranking", [
             { label: "10 maiores", value: overview.concentration.top10 }, { label: "11 a 50", value: overview.concentration.top50 },
             { label: "51 a 100", value: overview.concentration.top100 }, { label: "Todos os outros", value: overview.concentration.rest },
-          ]} />
-        </Panel>
-        <Panel title="Idade dos jogos que têm público" source="calculated" className="span-6" sub="Parte dos jogadores por tempo de vida do jogo.">
-          <SplitBar format={(v) => pct(v / Math.max(t.ccu, 1))} parts={overview.ageMix.map((a) => ({ label: a.bucket, value: a.ccu }))} />
-        </Panel>
+          ])} />
+        <Panel title="Idade dos jogos que têm público" source="calculated" className="span-6" sub="Parte dos jogadores por tempo de vida do jogo."
+          views={splitViews("idade-dos-jogos", "Público por idade do jogo", overview.ageMix.map((a) => ({ label: a.bucket, value: a.ccu / Math.max(t.ccu, 1) })))} />
       </div>
 
       <Panel title="Oportunidades com maior nota" source="hypothesis" className="flush" sub="Nichos com demanda comprovada e espaço para entrar. São pontos de partida para pesquisa, não garantias."
@@ -86,6 +82,12 @@ export default function Painel() {
     </>
   );
 }
+
+/** Um todo já dividido: a barra única é a forma própria. */
+const splitViews = (id: string, label: string, parts: { label: string; value: number }[]) => categoryViews({
+  id, label, format: (v) => pct(v), rows: parts.map((x) => ({ key: x.label, ...x })), pie: { note: "As fatias somam todos os jogadores da base.", ordered: true, format: (v) => `${pct(v, 1)} dos jogadores` },
+  own: { kind: "unica", draw: () => <SplitBar format={(v) => pct(v)} parts={parts} /> },
+});
 
 function MarketPanel({ overview }: { overview: Overview }) {
   const { data: meta } = useMeta();
@@ -99,10 +101,9 @@ function MarketPanel({ overview }: { overview: Overview }) {
         ? `Média diária de ${int(overview.marketLongPanel)} jogos com histórico completo no período, com dados importados.`
         : `Soma dos mesmos ${int(overview.marketPanel)} jogos com 500 ou mais jogadores, hora a hora.`}
       actions={hasLong && <Tabs label="Resolução" value={view} onChange={setView} options={[["hour", "Por hora"], ["day", "Por dia"]]} />}
-      table={points.length >= 2 ? { head: [day ? "Dia" : "Horário", "Jogadores"], rows: [...points].reverse().slice(0, 200).map((p) => [day ? dateUtc(p.t) : dateTime(p.t), int(p.ccu)]) } : undefined}>
-      {points.length >= 2
-        ? <TimeArea points={points} daily={day} name={day ? "média de jogadores" : "jogadores"} height={300} />
-        : <Empty title="A linha do tempo começou agora">Primeira leitura em {dateTime(meta?.firstSnapshotAt)}. A partir da segunda hora de coleta o gráfico se desenha sozinho.</Empty>}
+      table={points.length >= 2 ? { head: [day ? "Dia" : "Horário", "Jogadores"], rows: [...points].reverse().slice(0, 200).map((p) => [day ? dateUtc(p.t) : dateTime(p.t), int(p.ccu)]) } : undefined}
+      views={points.length >= 2 ? timeViews({ id: "mercado", points, daily: day, name: day ? "média de jogadores" : "jogadores", height: 300 }) : undefined}>
+      {points.length < 2 && <Empty title="A linha do tempo começou agora">Primeira leitura em {dateTime(meta?.firstSnapshotAt)}. A partir da segunda hora de coleta o gráfico se desenha sozinho.</Empty>}
     </Panel>
   );
 }
@@ -163,13 +164,16 @@ function EmergingCard({ game }: { game: GameRow }) {
 function GenreShares({ genres }: { genres: GenreStats[] }) {
   const [all, setAll] = useState(false);
   const families = genres.filter((g) => !g.parent && g.active > 0).sort((a, b) => b.ccu - a.ccu);
+  const rows = families.map((g) => ({ key: g.tag, label: g.label, value: g.share, href: href("genero", g.tag), tip: `${int(g.ccu)} jogadores em ${int(g.active)} jogos` }));
+  const views = categoryViews({
+    id: "publico-por-genero", label: "Público por gênero", format: (v) => pct(v, 1), rows: rows.slice(0, all ? undefined : 11),
+    pie: { note: "Todas as famílias da base. As menores estão somadas em Outros.", parts: rows, format: (v) => `${pct(v, 1)} dos jogadores` },
+  });
+  const pie = useView(views)?.kind === "pizza";
   return (
-    <>
-      <BarList format={(v) => pct(v, 1)} rows={families.slice(0, all ? undefined : 11).map((g) => ({
-        key: g.tag, label: g.label, value: g.share, href: href("genero", g.tag), tip: `${int(g.ccu)} jogadores em ${int(g.active)} jogos`,
-      }))} />
-      {families.length > 11 && <button className="link" onClick={() => setAll(!all)}>{all ? "Mostrar menos" : `Mais ${families.length - 11} gêneros`}</button>}
-    </>
+    <Panel title="Público por gênero" source="calculated" className="span-5" sub="Parte dos jogadores de cada família. Cada jogo conta em um gênero só."
+      actions={<a className="ghost" href={href("generos")}>Explorar</a>} views={views}>
+      {!pie && families.length > 11 && <button className="link" onClick={() => setAll(!all)}>{all ? "Mostrar menos" : `Mais ${families.length - 11} gêneros`}</button>}
+    </Panel>
   );
 }
-

@@ -3,13 +3,16 @@ import { useMemo, useState } from "react";
 import { lifeStages } from "../../../shared/lifecycle.ts";
 import type { LifeEntry, LifeStage } from "../../../shared/lifecycle.ts";
 import { GENRES } from "../../../shared/taxonomy.ts";
+import { GRAY } from "../charts/chart.tsx";
 import type { GameRow, NamePattern, TagMove, Trends } from "../../../shared/types.ts";
-import { TimeArea } from "../charts/game-charts.tsx";
-import { BarList, Delta, Empty, GameLink, Loading, Panel, Score, Spark, StageTag, Tabs } from "../components/ui.tsx";
+import { timeViews } from "../charts/game-charts.tsx";
+import { CategoryLine, categoryViews } from "../charts/kinds.tsx";
+import { Switchable } from "../components/chart-tools.tsx";
+import { Delta, Empty, GameLink, Loading, Panel, Score, Spark, StageTag, Tabs } from "../components/ui.tsx";
 import { useCatalog, useTrends } from "../lib/data.ts";
 import { age, date, dateUtc, dayMonth, dec, int, month, pct, short, signed } from "../lib/format.ts";
 import { explore, href } from "../lib/state.ts";
-import { Columns, GameTable } from "./genero.tsx";
+import { GameTable, monthViews } from "./genero.tsx";
 
 export default function Tendencias() {
   const { data, error } = useTrends();
@@ -82,7 +85,7 @@ function Patterns({ patterns, pick }: { patterns: NamePattern[]; pick: (ids: num
                 {shown && (
                   <div className="pattern-body">
                     <p>Primeiro jogo ainda ativo criado em {date(p.firstCreated)}. O líder fica com {pct(p.leaderShare)} do público. O jogo mediano tem {int(p.medianCcu)} jogadores. O padrão aparece {dec(p.lift)}x mais entre jogos novos que no resto da base.</p>
-                    <Columns months={p.byMonth} height={80} />
+                    <Switchable views={monthViews("criacao-da-formula", p.byMonth, 80)} title={`Jogos criados por mês com ${p.pattern}`} />
                     <GameTable rows={pick(p.top)} />
                     <button className="link" onClick={() => explore({ q: p.pattern })}>Ver todos no explorador</button>
                   </div>
@@ -111,18 +114,23 @@ function Moves({ moves }: { moves: TagMove[] }) {
     : list.filter((m) => m.novelty != null && m.new90 >= 3).sort((a, b) => b.novelty! - a.novelty!);
   const rows = ready && ranked.length > 20 ? [...ranked.slice(0, 10), ...ranked.slice(-10)] : ranked.slice(0, 16);
   const link = (m: TagMove) => (m.kind === "genre" ? href("genero", m.tag) : undefined);
+  const count = (test: (v: number) => boolean) => ranked.filter((m) => test(ready ? trend(m)! : m.novelty!)).length;
+  const parts = ready
+    ? [{ label: "Subiram mais de 3%", value: count((v) => v > 0.03), color: "#4fc06a" }, { label: "Quase parados", value: count((v) => Math.abs(v) <= 0.03), color: GRAY }, { label: "Caíram mais de 3%", value: count((v) => v < -0.03), color: "#f0686c" }]
+    : [{ label: "Novos pesam mais que no mercado", value: count((v) => v > 1.2), color: "#4fc06a" }, { label: "Igual ao mercado", value: count((v) => v >= 0.8 && v <= 1.2), color: GRAY }, { label: "Novos pesam menos", value: count((v) => v < 0.8), color: "#f0686c" }];
   return (
     <Panel title={ready ? "O que sobe e o que desce" : "Onde os jogos novos pesam mais"} source="calculated"
       sub={ready
         ? "Variação do público na mesma cesta de jogos, para descoberta de jogos antigos não parecer crescimento."
         : "Enquanto não há dois dias de leitura, a comparação usa a idade dos jogos: parte do público em jogos com menos de 90 dias, dividida pela mesma parte no mercado inteiro."}
       actions={<Tabs label="Grupo" value={kind} onChange={setKind} options={[["genre", "Subgêneros"], ["theme", "Temas"], ["mechanic", "Mecânicas"]]} />}
-      table={{ head: ["Grupo", "Jogos", "Jogadores", "24 h", "7 dias", "Peso dos novos", "Estreias que vingam"], rows: list.map((m) => [m.label, int(m.games), int(m.ccu), signed(m.g24), signed(m.g7), m.novelty == null ? "sem dado" : `${dec(m.novelty)}x`, pct(m.entrantSuccess)]) }}>
-      {rows.length ? (
-        <BarList diverging={ready} format={(v) => (ready ? signed(v) : `${dec(v)}x`)} rows={rows.map((m) => ({
-          key: m.tag, label: m.label, value: ready ? trend(m)! : m.novelty!, href: link(m), note: `${int(m.games)} jogos, ${short(m.ccu)} jogando`,
-        }))} />
-      ) : <Empty title="Sem grupos suficientes para comparar" />}
+      table={{ head: ["Grupo", "Jogos", "Jogadores", "24 h", "7 dias", "Peso dos novos", "Estreias que vingam"], rows: list.map((m) => [m.label, int(m.games), int(m.ccu), signed(m.g24), signed(m.g7), m.novelty == null ? "sem dado" : `${dec(m.novelty)}x`, pct(m.entrantSuccess)]) }}
+      views={rows.length ? categoryViews({
+        id: "sobe-e-desce", label: "Variação do público", diverging: ready, format: (v) => (ready ? signed(v) : `${dec(v)}x`),
+        rows: rows.map((m) => ({ key: m.tag, label: m.label, value: ready ? trend(m)! : m.novelty!, href: link(m), note: `${int(m.games)} jogos, ${short(m.ccu)} jogando` })),
+        pie: { note: `Quantos dos ${ranked.length} grupos com 5 jogos ou mais estão em cada situação.`, parts, ordered: true, format: (v) => `${int(v)} grupos` },
+      }) : undefined}>
+      {!rows.length && <Empty title="Sem grupos suficientes para comparar" />}
     </Panel>
   );
 }
@@ -192,9 +200,8 @@ function Series({ trends }: { trends: Trends }) {
   return (
     <Panel title="Fatia do mercado, dia a dia" source="calculated" sub={`Público de ${int(current.games)} jogos dividido pelo público total do dia, com histórico importado.`}
       actions={<select id="t-serie" aria-label="Gênero ou tema" value={current.tag} onChange={(e) => setTag(e.target.value)}>{best.map((s) => <option key={s.tag} value={s.tag}>{s.label}</option>)}</select>}
-      table={{ head: ["Dia", "Fatia"], rows: [...current.points].reverse().map(([t, v]) => [dateUtc(t), pct(v, 2)]) }}>
-      <TimeArea daily share name={current.label} points={current.points.map(([t, ccu]) => ({ t, ccu }))} height={280} />
-    </Panel>
+      table={{ head: ["Dia", "Fatia"], rows: [...current.points].reverse().map(([t, v]) => [dateUtc(t), pct(v, 2)]) }}
+      views={timeViews({ id: "fatia-dia-a-dia", daily: true, share: true, name: current.label, points: current.points.map(([t, ccu]) => ({ t, ccu })), height: 280 })} />
   );
 }
 
@@ -210,19 +217,29 @@ function Episodes({ trends }: { trends: Trends }) {
   const from = Math.min(...list.map((e) => e.started));
   const to = trends.generatedAt;
   const x = (t: number) => `${((t - from) / (to - from)) * 100}%`;
+  const lasted = (lo: number, hi: number) => trends.episodes.filter((e) => e.days >= lo && e.days <= hi).length;
   return (
     <Panel title="Ondas e quanto duraram" source="calculated" sub="Uma onda começa quando a parte de um gênero ou tema no mercado sobe 25% e termina quando ele devolve metade do ganho."
-      table={{ head: ["Grupo", "Começo", "Auge", "Fim", "Dias", "Ganho no auge"], rows: list.map((e) => [e.label, dateUtc(e.started), dateUtc(e.peakDay), e.ended ? dateUtc(e.ended) : "Em curso", e.days, signed(e.peakGrowth)]) }}>
-      <ul className="gantt">
-        {list.map((e) => (
-          <li key={e.tag + e.started} title={`${dateUtc(e.started)} a ${e.ended ? dateUtc(e.ended) : "hoje"}`}>
-            <span>{e.label}</span>
-            <span className="gantt-track"><i className={e.ended ? "" : "live"} style={{ left: x(e.started), width: `calc(${x(e.ended ?? to)} - ${x(e.started)})` }} /><u style={{ left: x(e.peakDay) }} /></span>
-            <b>{e.days} dias{e.ended ? "" : " até agora"}</b><small>{signed(e.peakGrowth)}</small>
-          </li>
-        ))}
-      </ul>
-    </Panel>
+      table={{ head: ["Grupo", "Começo", "Auge", "Fim", "Dias", "Ganho no auge"], rows: list.map((e) => [e.label, dateUtc(e.started), dateUtc(e.peakDay), e.ended ? dateUtc(e.ended) : "Em curso", e.days, signed(e.peakGrowth)]) }}
+      views={categoryViews({
+        id: "ondas", label: "Duração das ondas", format: (v) => `${int(v)} dias`, note: "Quantos dias cada onda durou. As que estão em curso contam até hoje.",
+        rows: list.map((e) => ({ key: e.tag + e.started, label: e.label, value: e.days, note: e.ended ? `até ${dayMonth(e.ended)}` : "em curso" })),
+        pie: {
+          note: `Todas as ${trends.episodes.length} ondas do período, pela duração. As que estão em curso contam até hoje.`, ordered: true, format: (v) => `${int(v)} ondas`,
+          parts: [{ label: "Até 7 dias", value: lasted(0, 7) }, { label: "8 a 14 dias", value: lasted(8, 14) }, { label: "15 a 30 dias", value: lasted(15, 30) }, { label: "Mais de 30 dias", value: lasted(31, Infinity) }],
+        },
+        own: { kind: "tempo", draw: () => (
+          <ul className="gantt">
+            {list.map((e) => (
+              <li key={e.tag + e.started} title={`${dateUtc(e.started)} a ${e.ended ? dateUtc(e.ended) : "hoje"}`}>
+                <span>{e.label}</span>
+                <span className="gantt-track"><i className={e.ended ? "" : "live"} style={{ left: x(e.started), width: `calc(${x(e.ended ?? to)} - ${x(e.started)})` }} /><u style={{ left: x(e.peakDay) }} /></span>
+                <b>{e.days} dias{e.ended ? "" : " até agora"}</b><small>{signed(e.peakGrowth)}</small>
+              </li>
+            ))}
+          </ul>
+        ) },
+      })} />
   );
 }
 
@@ -233,12 +250,21 @@ function Durability({ trends }: { trends: Trends }) {
   return (
     <Panel title="Gêneros que duram e gêneros de moda" source="calculated"
       sub={`Parte do público em jogos com mais de 1 ano. Perto de 100%, o gênero sustenta jogos antigos; perto de 0%, vive de novidades.${list.length > 24 ? " Os 12 maiores e os 12 menores." : ""}`}
-      table={{ head: ["Gênero", "Público em jogos de 1 ano ou mais", "Idade mediana dos 10 maiores", "Dias acima de metade do pico"], rows: list.map((l) => [l.label, pct(l.durability), age(l.medianAgeTop), l.medianDaysAboveHalf == null ? "sem dado" : `${l.medianDaysAboveHalf} (${l.finished} jogos)`]) }}>
-      <BarList max={1} format={(v) => pct(v)} rows={rows.map((l) => ({
-        key: l.tag, label: l.label, value: l.durability!, href: href("genero", l.tag),
-        note: half && l.medianDaysAboveHalf != null ? `metade do pico por ${l.medianDaysAboveHalf} dias` : `10 maiores têm ${age(l.medianAgeTop)}`,
-      }))} />
-    </Panel>
+      table={{ head: ["Gênero", "Público em jogos de 1 ano ou mais", "Idade mediana dos 10 maiores", "Dias acima de metade do pico"], rows: list.map((l) => [l.label, pct(l.durability), age(l.medianAgeTop), l.medianDaysAboveHalf == null ? "sem dado" : `${l.medianDaysAboveHalf} (${l.finished} jogos)`]) }}
+      views={categoryViews({
+        id: "duracao-dos-generos", label: "Público em jogos com mais de 1 ano", max: 1, format: (v) => pct(v),
+        rows: rows.map((l) => ({
+          key: l.tag, label: l.label, value: l.durability!, href: href("genero", l.tag),
+          note: half && l.medianDaysAboveHalf != null ? `metade do pico por ${l.medianDaysAboveHalf} dias` : `10 maiores têm ${age(l.medianAgeTop)}`,
+        })),
+        pie: {
+          note: `Como as ${list.length} famílias e subgêneros se dividem, pela parte do público que está em jogos com mais de 1 ano.`, ordered: true, format: (v) => `${int(v)} gêneros`,
+          parts: [
+            { label: "Sustentam jogos antigos (60% ou mais)", value: list.filter((l) => l.durability! >= 0.6).length }, { label: "Meio a meio (30% a 59%)", value: list.filter((l) => l.durability! >= 0.3 && l.durability! < 0.6).length },
+            { label: "Vivem de novidades (menos de 30%)", value: list.filter((l) => l.durability! < 0.3).length },
+          ],
+        },
+      })} />
   );
 }
 
@@ -246,18 +272,38 @@ function Waves({ trends }: { trends: Trends }) {
   const rows = useMemo(() => trends.creationWaves.map((w) => ({ ...w, total: w.months.reduce((s, m) => s + m.n, 0) })).filter((w) => w.total >= 12).sort((a, b) => b.total - a.total).slice(0, 26), [trends]);
   if (!rows.length) return null;
   const months = rows[0]!.months.map((m) => m.m);
+  const names = months.map(month);
+  const sets = rows.slice(0, 5).map((r) => ({ name: r.label, values: r.months.map((m) => m.n) }));
+  const span = `${names[0]} a ${names.at(-1)}`;
+  const totals = categoryViews({
+    id: "inundados", label: "Jogos criados por gênero", format: (v) => int(v), note: `Total de jogos criados de ${span} que ainda têm público, nos ${rows.length} gêneros do mapa.`,
+    rows: rows.map((r) => ({ key: r.tag, label: r.label, value: r.total, href: href("genero", r.tag) })),
+    pie: { note: `Jogos criados de ${span} que ainda têm público, divididos entre os ${rows.length} gêneros do mapa.`, format: (v) => `${int(v)} jogos` },
+  });
   return (
     <Panel title="Quando cada gênero foi inundado" source="verified" fold="open" sub="Parte dos jogos ativos de cada gênero criada em cada mês. Conta só quem ainda tem público, então meses antigos aparecem menores do que foram."
-      table={{ head: ["Gênero", ...months.map(month)], rows: rows.map((r) => [r.label, ...r.months.map((m) => m.n)]) }}>
-      <div className="scroll">
-        <div className="heatmap" style={{ gridTemplateColumns: `minmax(132px, 1.6fr) repeat(${months.length}, minmax(30px, 1fr))` }}>
-          <span />{months.map((m) => <em key={m}>{month(m)}</em>)}
-          {rows.map((r) => {
-            const top = Math.max(...r.months.map((m) => m.n));
-            return [<a key={r.tag} href={href("genero", r.tag)}>{r.label}</a>, ...r.months.map((m) => <i key={r.tag + m.m} title={`${r.label}, ${month(m.m)}: ${m.n} jogos`} style={{ background: m.n ? `color-mix(in oklab, #84b9f3 ${Math.round((m.n / top) * 100)}%, #16263a)` : undefined }}>{m.n === top ? m.n : ""}</i>)];
-          })}
-        </div>
+      table={{ head: ["Gênero", ...months.map(month)], rows: rows.map((r) => [r.label, ...r.months.map((m) => m.n)]) }}
+      views={{
+        id: "inundados", first: "mapa",
+        options: [
+          { kind: "mapa", draw: () => <WaveMap rows={rows} months={months} /> },
+          { kind: "linhas", note: "Jogos criados por mês nos cinco gêneros com mais jogos novos do período. Os outros estão no mapa e na tabela.", draw: () => <CategoryLine names={names} sets={sets} format={(v) => int(v)} label="Jogos criados por mês" /> },
+          ...totals.options.filter((o) => o.kind !== "linhas"),
+        ],
+      }} />
+  );
+}
+
+function WaveMap({ rows, months }: { rows: (Trends["creationWaves"][number] & { total: number })[]; months: string[] }) {
+  return (
+    <div className="scroll">
+      <div className="heatmap" style={{ gridTemplateColumns: `minmax(132px, 1.6fr) repeat(${months.length}, minmax(30px, 1fr))` }}>
+        <span />{months.map((m) => <em key={m}>{month(m)}</em>)}
+        {rows.map((r) => {
+          const top = Math.max(...r.months.map((m) => m.n));
+          return [<a key={r.tag} href={href("genero", r.tag)}>{r.label}</a>, ...r.months.map((m) => <i key={r.tag + m.m} title={`${r.label}, ${month(m.m)}: ${m.n} jogos`} style={{ background: m.n ? `color-mix(in oklab, #84b9f3 ${Math.round((m.n / top) * 100)}%, #16263a)` : undefined }}>{m.n === top ? m.n : ""}</i>)];
+        })}
       </div>
-    </Panel>
+    </div>
   );
 }

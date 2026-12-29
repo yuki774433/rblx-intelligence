@@ -1,3 +1,4 @@
+import { mean } from "./stats.ts";
 import type { GameHistory } from "./types.ts";
 
 /**
@@ -35,7 +36,8 @@ export interface PeriodComparison {
   visits: { current: number; previous: number } | null;
 }
 
-function byDay(history: GameHistory): Map<number, Day> {
+/** Média de cada dia, com a coleta própria na frente da importada e a marca de quem tem leituras suficientes. */
+export function byDay(history: GameHistory): Map<number, Day> {
   const days = new Map<number, Day>();
   for (const p of history.imported?.points ?? []) {
     days.set(Math.floor(p.t / DAY), { avg: p.avg, max: p.max, visits: p.visits, reliable: (p.readings ?? 0) >= IMPORTED_READINGS });
@@ -59,7 +61,6 @@ export function comparePeriods(history: GameHistory, days: number, now: number):
   });
   const both = points.filter((p) => p.paired);
   const enough = both.length >= Math.ceil(days / 2);
-  const mean = (list: number[]) => list.reduce((s, v) => s + v, 0) / list.length;
   const peak = (pick: (p: PeriodPoint) => number) => {
     const known = both.map((p) => series.get(pick(p))!.max).filter((v): v is number => v != null);
     return known.length ? Math.max(...known) : null;

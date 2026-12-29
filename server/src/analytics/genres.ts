@@ -1,4 +1,4 @@
-import { TRACTION_CCU } from "../../../shared/thresholds.ts";
+import { OPPORTUNITY_WEIGHTS, TRACTION_CCU } from "../../../shared/thresholds.ts";
 import { clamp, median, percentileRanker, quantile, round, roundOrNull, sorted, sum } from "../../../shared/stats.ts";
 import { GENRES } from "../../../shared/taxonomy.ts";
 import type { GameRow, GenreStats } from "../../../shared/types.ts";
@@ -12,7 +12,6 @@ const NEW_AGE = 90;
 const ACTIVE_CCU = 5;
 const MIN_SAMPLE = 8;
 
-export const OPPORTUNITY_WEIGHTS = { demand: 0.25, entry: 0.3, openness: 0.15, growth: 0.2, engagement: 0.1 } as const;
 export const SATURATION_WEIGHTS = { concentration: 0.3, flood: 0.25, failure: 0.3, crowding: 0.15 } as const;
 
 const now24 = (r: GameRow) => r.avg24 ?? r.ccu ?? 0;

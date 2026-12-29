@@ -8,13 +8,15 @@ import { median } from "../../../shared/stats.ts";
 import { childrenOf, GENRES, MECHANICS, tagLabel, THEMES } from "../../../shared/taxonomy.ts";
 import { TRACTION_CCU } from "../../../shared/thresholds.ts";
 import type { GameRow, GenreStats } from "../../../shared/types.ts";
-import { isWeak, Standings } from "../components/standings.tsx";
+import { isWeak, standingViews } from "../components/standings.tsx";
 import { Delta, Empty, GameLink, gameTitle, GenreLink, Loading, Panel, Score, Source, StageTag, Tabs } from "../components/ui.tsx";
-import { useCatalog, useDetail, useGenres } from "../lib/data.ts";
+import { useCatalog, useDetail, useGenres, useSophistication } from "../lib/data.ts";
 import { age, date, dec, int, NONE, pct, short, signed } from "../lib/format.ts";
 import { EMPTY_IDEA, explore, go, href, ideaDraft } from "../lib/state.ts";
 import type { IdeaDraft } from "../lib/state.ts";
+import { SOPH_STAGES } from "../../../shared/sophistication.ts";
 import { Picker } from "./comparar.tsx";
+import { StageMark } from "./sofisticacao.tsx";
 
 type Tool = "testar" | "conceito" | "diagnostico";
 const INTRO: Record<Tool, string> = {
@@ -133,12 +135,14 @@ const confidence = (entrants: number) => (entrants >= 40 ? "alta" : entrants >= 
 function Verdict({ study, draft }: { study: IdeaStudy; draft: IdeaDraft }) {
   const reading = READING[study.reading];
   const scope = study.basis === "mistura" ? study.mix : study.basis === "genero" ? study.genre : null;
+  const market = useSophistication()?.genres.find((g) => g.tag === draft.genre);
   return (
     <div className="reading">
       <p className="reading-pitch">{pitch(draft)}</p>
       <p><span className={`verdict big ${reading.tone}`}>{reading.label}</span></p>
       <p>{reading.text}</p>
       <Points pros={study.pros} cons={study.cons} />
+      {market && <p>Sofisticação do gênero: <StageMark stage={market.stage} link={market.tag} /> {SOPH_STAGES[market.stage - 1]!.play}</p>}
       <p className="quiet">
         {scope && <>Confiança {confidence(scope.entrants)}: {int(scope.entrants)} estreias de 14 a 180 dias medidas {study.basis === "mistura" ? "com esse gênero e tema" : "nesse gênero"}. </>}
         A leitura compara com jogos que já existem. Ela não sabe se o seu vai ser bom e não prevê resultado.
@@ -336,10 +340,10 @@ function Report({ row, rows, at }: { row: GameRow; rows: GameRow[]; at: number }
   return (
     <>
       <div className="grid">
-        <Panel title="Lugar entre os do mesmo gênero" source="calculated" className="span-7"
+        <Panel title="Lugar entre os do mesmo gênero" source="calculated" className="span-7" views={result ? standingViews(result) : undefined}
+          before={<div className="report-game"><GameLink game={row} size={48} meta={<>{int(row.ccu)} jogando{position && `, nº ${int(position)} em ${tagLabel(row.genre!)}`}</>} />{row.genre && <GenreLink tag={row.genre} />}<StageTag stage={row.stage} /></div>}
           sub={result ? <>Contra {int(result.peers)} jogos ativos de {tagLabel(result.scope)}. À direita da linha, melhor que o jogo mediano.</> : undefined}>
-          <div className="report-game"><GameLink game={row} size={48} meta={<>{int(row.ccu)} jogando{position && `, nº ${int(position)} em ${tagLabel(row.genre!)}`}</>} />{row.genre && <GenreLink tag={row.genre} />}<StageTag stage={row.stage} /></div>
-          {result ? <Standings data={result} /> : <Empty title="Faltam jogos parecidos">São precisos 12 jogos ativos do mesmo gênero para comparar.</Empty>}
+          {!result && <Empty title="Faltam jogos parecidos">São precisos 12 jogos ativos do mesmo gênero para comparar.</Empty>}
         </Panel>
         <Panel title="Pontos fortes e riscos" source="analysis" className="span-5" sub="Por regras, sobre os números públicos.">
           {!detail ? <Loading error={error} /> : insights.length ? (

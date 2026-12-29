@@ -3,6 +3,8 @@ import type { PackedCatalog } from "../../../shared/catalog.ts";
 import { unpackCatalog } from "../../../shared/catalog.ts";
 import type { PackedHistory } from "../../../shared/history.ts";
 import { shardOf, unpackHistory } from "../../../shared/history.ts";
+import { sophisticationMap } from "../../../shared/sophistication.ts";
+import type { MarketMap } from "../../../shared/sophistication.ts";
 import type { AiReport, GameDetail, GameHistory, GameRow, GenreStats, MarketReport, Meta, Overview, Trends } from "../../../shared/types.ts";
 
 /**
@@ -51,6 +53,16 @@ export const useCatalog = () =>
       return { at: packed.at, rows, byId: new Map(rows.map((r) => [r.id, r])) };
     },
   });
+
+const maps = new WeakMap<GameRow[], MarketMap>();
+/** O estágio de cada subgênero, calculado uma vez por catálogo e usado por várias telas. */
+export function useSophistication(): MarketMap | null {
+  const rows = useCatalog().data?.rows;
+  if (!rows) return null;
+  const known = maps.get(rows) ?? sophisticationMap(rows);
+  maps.set(rows, known);
+  return known;
+}
 
 export const ANALYSIS_KEYS = ["catalog", "overview", "genres", "trends", "market", "ai-reports"];
 

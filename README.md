@@ -8,8 +8,11 @@ Inteligência de mercado para quem cria jogos no Roblox. A plataforma acompanha 
 - **Gêneros**: 22 famílias e 88 subgêneros com saturação, oportunidade e o motivo de cada nota.
 - **Mercado**: mapa de saturação, oportunidades, o que os vencedores têm a mais, lacunas entre gênero e tema.
 - **Janela do jogo**: descrição, capas, números, histórico interativo, pontos fortes e riscos, concorrentes.
+- **Sofisticação**: quantos jogos parecidos o público de cada subgênero já viu, em qual dos cinco estágios de Eugene Schwartz ele está e o que um jogo novo precisa mostrar. As regras e os cortes são desta plataforma e estão na tela Dados.
 - **Criar**: testar uma ideia escrita em português, montar um conceito com gênero, tema e mecânicas, e diagnosticar um jogo contra os do mesmo gênero.
 - **Comparar** e **Minha lista**: até 5 jogos lado a lado e uma lista sua, salva no navegador.
+
+Todo gráfico troca de forma: linhas, barras ou pizza. A escolha fica guardada no navegador, e uma nota no gráfico diz o que as fatias somam quando o dado original não é um todo.
 
 ## De onde vêm os números
 

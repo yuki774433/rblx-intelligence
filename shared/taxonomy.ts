@@ -24,6 +24,8 @@ export interface TagDef {
   id: string;
   label: string;
   desc?: string;
+  /** Recurso de divulgação ou de acesso, não de jogo: não conta como o que diferencia um jogo. */
+  promo?: true;
   n?: RegExp;
   d?: RegExp;
 }
@@ -425,9 +427,9 @@ export const MECHANICS: TagDef[] = [
   { id: "luck-rolls", label: "Sorteio e raridade", d: /\b(rng|roll(s|ing)?|rarit(y|ies)|1 in \d+|luck|gacha|summon|spins?)\b/, n: /\b(rng|roll)\b/ },
   { id: "mutations", label: "Mutações e traços", d: /\b(mutations?|mutated|traits?|variants?|shiny|enchant(s|ments?)?)\b/ },
   { id: "trading", label: "Trocas entre jogadores", d: /\b(trad(e|es|ing))\b/, n: /\btrad(e|ing)\b/ },
-  { id: "codes", label: "Códigos de resgate", d: /\b(codes?|redeem)\b/ },
-  { id: "daily", label: "Recompensa diária", d: /\b(daily (rewards?|quests?|login|spins?|gifts?)|login streak|play ?time rewards?|free gifts?)\b/ },
-  { id: "group-reward", label: "Bônus por grupo ou like", d: /\b(join (the|our) (group|community)|group (members|rewards?|chest)|like (and|the game|for)|favou?rite (the game|for|and)|\d+k? likes)\b/ },
+  { id: "codes", promo: true, label: "Códigos de resgate", d: /\b(codes?|redeem)\b/ },
+  { id: "daily", promo: true, label: "Recompensa diária", d: /\b(daily (rewards?|quests?|login|spins?|gifts?)|login streak|play ?time rewards?|free gifts?)\b/ },
+  { id: "group-reward", promo: true, label: "Bônus por grupo ou like", d: /\b(join (the|our) (group|community)|group (members|rewards?|chest)|like (and|the game|for)|favou?rite (the game|for|and)|\d+k? likes)\b/ },
   { id: "offline", label: "Ganhos offline / AFK", d: /\b(offline (earnings|progress|rewards?|cash)|while (you re |you are )?(offline|afk|away)|afk)\b/, n: /\bafk\b/ },
   { id: "upgrades", label: "Árvore de melhorias", d: /\b(upgrades?|skill trees?|unlock (new|better|more))\b/ },
   { id: "worlds", label: "Mundos ou ilhas liberáveis", d: /\b(new (worlds?|islands?|areas?|zones?|maps?)|unlock (new )?(worlds?|islands?|areas?|zones?)|explore (new )?(worlds?|islands?|areas?))\b/ },
@@ -448,10 +450,10 @@ export const MECHANICS: TagDef[] = [
   { id: "customization", label: "Personalização", d: /\b(customi[sz]\w+|decorate|skins?|outfits?|cosmetics?)\b/ },
   { id: "voice", label: "Chat de voz", d: /\b(voice chat|proximity (voice|chat)|vc)\b/, n: /\b(vc|voice|mic up)\b/ },
   { id: "events", label: "Eventos ao vivo", d: /\b(limited( time)?|events?|admin abuse|seasonal|weather)\b/, n: /\b(event|admin abuse|limited)\b/ },
-  { id: "weekly-updates", label: "Promessa de atualização", d: /\b(updates? (every|weekly|each)|weekly updates?|new update|update \d|every (week|saturday|friday|sunday))\b/, n: /\b(update|upd|new)\b/ },
+  { id: "weekly-updates", promo: true, label: "Promessa de atualização", d: /\b(updates? (every|weekly|each)|weekly updates?|new update|update \d|every (week|saturday|friday|sunday))\b/, n: /\b(update|upd|new)\b/ },
   { id: "permadeath", label: "Uma vida ou sem salvamento", d: /\b(one life|perma ?death|no checkpoints|hardcore)\b/ },
-  { id: "premium", label: "Benefício Premium", d: /\b(premium (players?|members?|benefits?|users?|gets?)|roblox premium|vip)\b/ },
-  { id: "early-access", label: "Alpha, beta ou teste", d: /\b(alpha|beta|early access|in development|wip|expect bugs)\b/, n: /\b(alpha|beta|testing|early access|wip)\b/ },
+  { id: "premium", promo: true, label: "Benefício Premium", d: /\b(premium (players?|members?|benefits?|users?|gets?)|roblox premium|vip)\b/ },
+  { id: "early-access", promo: true, label: "Alpha, beta ou teste", d: /\b(alpha|beta|early access|in development|wip|expect bugs)\b/, n: /\b(alpha|beta|testing|early access|wip)\b/ },
 ];
 
 const genreById = new Map(GENRES.map((g) => [g.id, g]));

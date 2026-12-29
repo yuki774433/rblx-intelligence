@@ -1,9 +1,14 @@
 import { useMemo, useState } from "react";
+import { sum } from "../../../shared/stats.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import type { GenreStats, MarketReport, TagLift } from "../../../shared/types.ts";
-import { axis, Chart, INK, SERIES, tooltip } from "../charts/chart.tsx";
+import { axis, Chart, GRAY, INK, SERIES, tooltip } from "../charts/chart.tsx";
+import { CategoryLine, categoryViews, PairBars, Pie } from "../charts/kinds.tsx";
+import { fit, pickLabels } from "../charts/labels.ts";
+import { ChartHost, KindSwitch, useView } from "../components/chart-tools.tsx";
+import type { Views } from "../components/chart-tools.tsx";
 import { OpportunityCard } from "../components/opportunity.tsx";
-import { BarList, Empty, Icon, Loading, Panel, Source, Tabs, gameTitle } from "../components/ui.tsx";
+import { Empty, Icon, Loading, Panel, Source, Tabs, gameTitle } from "../components/ui.tsx";
 import { useAiReports, useCatalog, useGenres, useMarket } from "../lib/data.ts";
 import { dateTime, dec, esc, int, pct, short } from "../lib/format.ts";
 import { explore, go, href } from "../lib/state.ts";
@@ -30,28 +35,27 @@ export default function Mercado() {
   );
 }
 
-/** Eixo ajustado aos dados, em dezenas, para as bolhas não se amontoarem no meio. */
-const fit = (values: number[]) => ({ min: Math.max(0, Math.floor((Math.min(...values) - 6) / 10) * 10), max: Math.min(100, Math.ceil((Math.max(...values) + 6) / 10) * 10) });
-
-/** Escolhe quais nomes escrever: percorre por prioridade e pula o que encostaria em outro nome. */
-function pickLabels(list: GenreStats[], at: (g: GenreStats) => { cx: number; bottom: number }): ReadonlySet<string> {
-  const boxes: { l: number; r: number; t: number; b: number }[] = [];
-  const out = new Set<string>();
-  for (const g of list) {
-    if (out.has(g.tag)) continue;
-    const { cx, bottom } = at(g);
-    const half = g.label.length * 3.6 + 4;
-    const box = { l: cx - half, r: cx + half, t: bottom - 17, b: bottom };
-    if (boxes.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t)) continue;
-    boxes.push(box);
-    out.add(g.tag);
-  }
-  return out;
-}
-
 function Matrix({ genres }: { genres: GenreStats[] }) {
   const [level, setLevel] = useState<"sub" | "family">("sub");
-  const list = useMemo(() => genres.filter((g) => (level === "sub" ? g.parent : !g.parent) && g.opportunity != null && g.saturation != null), [genres, level]);
+  const list = useMemo(() => genres.filter((g) => (level === "sub" ? g.parent : !g.parent) && g.opportunity != null && g.saturation != null).sort((a, b) => b.opportunity! - a.opportunity!), [genres, level]);
+  const best = list.slice(0, 20);
+  const views = categoryViews({
+    id: "oportunidade-e-saturacao", label: "Nota de oportunidade", max: 100, format: (v) => int(v), note: `As ${best.length} maiores notas de oportunidade. A tabela tem todos os gêneros.`,
+    rows: best.map((g) => ({ key: g.tag, label: g.label, value: g.opportunity!, href: href("genero", g.tag), note: `saturação ${g.saturation}` })),
+    pie: { note: "Nota não se divide em partes: a pizza mostra o público de cada gênero deste mapa.", parts: list.map((g) => ({ label: g.label, value: g.ccu, href: href("genero", g.tag), tip: `Oportunidade ${g.opportunity}, saturação ${g.saturation}` })), format: (v) => `${short(v)} jogadores` },
+    own: { kind: "pontos", draw: () => <Bubbles list={list} /> },
+  });
+  const both = [{ name: "Oportunidade", values: best.map((g) => g.opportunity) }, { name: "Saturação", values: best.map((g) => g.saturation) }];
+  const lines = () => <CategoryLine names={best.map((g) => g.label)} sets={both} hrefs={best.map((g) => href("genero", g.tag))} max={100} format={(v) => int(v)} label="Oportunidade e saturação" />;
+  return (
+    <Panel title="Mapa de oportunidade e saturação" source="calculated" sub="Demanda alta e porta aberta valem mais. As notas comparam os gêneros entre si."
+      actions={<Tabs label="Nível" value={level} onChange={setLevel} options={[["sub", "Subgêneros"], ["family", "Famílias"]]} />}
+      views={{ ...views, options: views.options.map((o) => (o.kind === "linhas" ? { ...o, draw: lines } : o.kind === "pontos" ? { ...o, note: "Canto superior esquerdo: demanda alta e porta aberta. O tamanho da bolha é o público do gênero." } : o)) }}
+      table={{ head: ["Gênero", "Oportunidade", "Saturação", "Jogadores", "Jogos ativos", "Mediano", "Leitura"], rows: list.map((g) => [g.label, g.opportunity!, g.saturation!, int(g.ccu), int(g.active), int(g.medianCcu), g.verdict]) }} />
+  );
+}
+
+function Bubbles({ list }: { list: GenreStats[] }) {
   const option = useMemo(() => {
     const top = Math.max(...list.map((g) => g.ccu), 1);
     const x = fit(list.map((g) => g.saturation!));
@@ -80,13 +84,7 @@ function Matrix({ genres }: { genres: GenreStats[] }) {
       ],
     };
   }, [list]);
-  return (
-    <Panel title="Mapa de oportunidade e saturação" source="calculated" sub="Canto superior esquerdo: demanda alta e porta aberta. O tamanho da bolha é o público do gênero. As notas comparam os gêneros entre si."
-      actions={<Tabs label="Nível" value={level} onChange={setLevel} options={[["sub", "Subgêneros"], ["family", "Famílias"]]} />}
-      table={{ head: ["Gênero", "Oportunidade", "Saturação", "Jogadores", "Jogos ativos", "Mediano", "Leitura"], rows: [...list].sort((a, b) => b.opportunity! - a.opportunity!).map((g) => [g.label, g.opportunity!, g.saturation!, int(g.ccu), int(g.active), int(g.medianCcu), g.verdict]) }}>
-      <Chart option={option} height={480} label="Mapa de gêneros por oportunidade e saturação" onClick={(p) => go("genero", (p.data as { tag: string }).tag)} />
-    </Panel>
-  );
+  return <Chart option={option} height={480} label="Mapa de gêneros por oportunidade e saturação" onClick={(p) => go("genero", (p.data as { tag: string }).tag)} />;
 }
 
 function Opportunities({ market }: { market: MarketReport }) {
@@ -107,27 +105,50 @@ function Lifts({ market }: { market: MarketReport }) {
   const [kind, setKind] = useState<TagLift["kind"]>("mechanic");
   const [weak, setWeak] = useState(false);
   const list = market.lifts.filter((l) => l.kind === kind && (weak || l.significant));
-  const max = Math.max(...list.map((l) => Math.max(Math.abs(l.lo), Math.abs(l.hi))), 0.1);
-  const x = (v: number) => `${50 + (v / max) * 50}%`;
   const c = market.cohort;
+  const group = market.lifts.filter((l) => l.kind === kind);
+  const tally = (test: (l: TagLift) => boolean) => group.filter(test).length;
+  const names: [string, string] = ["Entre vencedores", "Entre os demais"];
+  const empty = <Empty title="Nenhuma diferença segura neste grupo">As variações cabem na margem de erro.</Empty>;
+  const views: Views = {
+    id: "o-que-vencedores-tem", first: "faixas",
+    options: [
+      { kind: "faixas", note: "O ponto é a diferença e a faixa é o intervalo de 95%.", draw: () => (list.length ? <LiftBands list={list} /> : empty) },
+      { kind: "linhas", note: "Parte dos jogos que tem cada traço. Quanto mais longe as linhas, maior a diferença.", draw: () => (list.length ? <CategoryLine names={list.map((l) => l.label)} sets={[{ name: names[0], values: list.map((l) => l.pWin) }, { name: names[1], values: list.map((l) => l.pLose), color: GRAY }]} notes={list.map((l) => `diferença de ${points(l.diff)}`)} format={(v) => pct(v)} label="Traços entre vencedores e os demais" /> : empty) },
+      { kind: "barras", note: "Parte dos jogos que tem cada traço.", draw: () => (list.length ? <PairBars names={names} colors={[SERIES[0]!, GRAY]} format={(v) => pct(v)} rows={list.map((l) => ({ key: l.tag, label: l.label, a: l.pWin, b: l.pLose, note: points(l.diff) }))} /> : empty) },
+      {
+        kind: "pizza", note: `Para que lado vão os ${group.length} traços deste grupo, contando os que cabem na margem de erro.`,
+        draw: () => <Pie ordered label="Traços por resultado" format={(v) => `${int(v)} traços`} parts={[
+          { label: "Mais comuns entre vencedores", value: tally((l) => l.significant && l.diff > 0), color: "#4fc06a" }, { label: "Cabem na margem de erro", value: tally((l) => !l.significant), color: GRAY }, { label: "Mais comuns entre os demais", value: tally((l) => l.significant && l.diff < 0), color: "#f0686c" },
+        ]} />,
+      },
+    ],
+  };
   return (
     <Panel title="O que os vencedores têm a mais" source="calculated"
-      sub={`${c.rule} São ${int(c.winners)} vencedores e ${int(c.losers)} jogos de comparação, com ${c.minAgeDays} dias ou mais. A faixa é o intervalo de 95%. Isto mostra associação, não causa.`}
+      sub={`${c.rule} São ${int(c.winners)} vencedores e ${int(c.losers)} jogos de comparação, com ${c.minAgeDays} dias ou mais. Isto mostra associação, não causa.`}
       actions={<Tabs label="Grupo" value={kind} onChange={setKind} options={[["mechanic", "Mecânicas"], ["trait", "Características"], ["theme", "Temas"], ["genre", "Gêneros"]]} />}
-      table={{ head: ["Traço", "Entre vencedores", "Entre os demais", "Diferença", "Intervalo"], rows: market.lifts.filter((l) => l.kind === kind).map((l) => [l.label, pct(l.pWin), pct(l.pLose), points(l.diff), `${points(l.lo)} a ${points(l.hi)}`]) }}>
-      {list.length ? (
-        <ul className="lifts">
-          {list.map((l) => (
-            <li key={l.tag} className={l.significant ? "" : "weak"} title={`Entre vencedores: ${pct(l.pWin)}. Entre os demais: ${pct(l.pLose)}.`}>
-              <span>{l.label}<small>{pct(l.pWin)} contra {pct(l.pLose)}</small></span>
-              <span className="lift-track"><i className={l.diff >= 0 ? "pos" : "neg"} style={{ left: x(l.lo), width: `calc(${x(l.hi)} - ${x(l.lo)})` }} /><u className={l.diff >= 0 ? "pos" : "neg"} style={{ left: x(l.diff) }} /></span>
-              <b>{points(l.diff)}</b>
-            </li>
-          ))}
-        </ul>
-      ) : <Empty title="Nenhuma diferença segura neste grupo">As variações cabem na margem de erro.</Empty>}
+      views={views}
+      table={{ head: ["Traço", "Entre vencedores", "Entre os demais", "Diferença", "Intervalo"], rows: group.map((l) => [l.label, pct(l.pWin), pct(l.pLose), points(l.diff), `${points(l.lo)} a ${points(l.hi)}`]) }}>
       <label className="check"><input id="l-weak" type="checkbox" checked={weak} onChange={(e) => setWeak(e.target.checked)} /> Mostrar também o que cabe na margem de erro</label>
     </Panel>
+  );
+}
+
+/** Diferença e intervalo de 95% de cada traço, em volta do zero. */
+function LiftBands({ list }: { list: TagLift[] }) {
+  const max = Math.max(...list.map((l) => Math.max(Math.abs(l.lo), Math.abs(l.hi))), 0.1);
+  const x = (v: number) => `${50 + (v / max) * 50}%`;
+  return (
+    <ul className="lifts">
+      {list.map((l) => (
+        <li key={l.tag} className={l.significant ? "" : "weak"} title={`Entre vencedores: ${pct(l.pWin)}. Entre os demais: ${pct(l.pLose)}.`}>
+          <span>{l.label}<small>{pct(l.pWin)} contra {pct(l.pLose)}</small></span>
+          <span className="lift-track"><i className={l.diff >= 0 ? "pos" : "neg"} style={{ left: x(l.lo), width: `calc(${x(l.hi)} - ${x(l.lo)})` }} /><u className={l.diff >= 0 ? "pos" : "neg"} style={{ left: x(l.diff) }} /></span>
+          <b>{points(l.diff)}</b>
+        </li>
+      ))}
+    </ul>
   );
 }
 const points = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${dec(Math.abs(v) * 100, 0)} p.p.`;
@@ -159,26 +180,38 @@ function Gaps({ market }: { market: MarketReport }) {
   const byKey = useMemo(() => new Map(cells.map((c) => [`${c.genre}|${c.theme}`, c])), [cells]);
   if (!genres.length) return null;
   const top = Math.max(...cells.map((c) => Math.log10((c[metric] ?? 0) + 1)), 1);
+  const name = (c: MarketReport["gaps"]["cells"][number]) => `${tagLabel(c.genre)} + ${tagLabel(c.theme)}`;
+  const count = metric === "games";
+  const ranked = cells.filter((c) => c.games >= 5 && c[metric] != null).sort((a, b) => b[metric]! - a[metric]!).slice(0, 15);
+  const map = (
+    <div className="scroll">
+      <div className="heatmap gaps" style={{ gridTemplateColumns: `minmax(140px, 1.4fr) repeat(${themes.length}, minmax(46px, 1fr))` }}>
+        <span />{themes.map((t) => <em key={t}>{tagLabel(t)}</em>)}
+        {genres.map((g) => [
+          <a key={g} href={href("genero", g)}>{tagLabel(g)}</a>,
+          ...themes.map((t) => {
+            const c = byKey.get(`${g}|${t}`)!;
+            const v = c[metric] ?? 0;
+            const share = c.games ? Math.log10(v + 1) / top : 0;
+            return <button key={g + t} disabled={!c.games} title={`${tagLabel(g)} + ${tagLabel(t)}: ${c.games} jogos${c.games ? `, jogo mediano com ${int(c.medianCcu)} jogadores` : ""}`} onClick={() => explore({ genre: g, theme: t })}
+              style={c.games ? { background: `color-mix(in oklab, #a9c0ff ${Math.round(share * 100)}%, #1a2340)`, color: share > 0.62 ? "#0b0b0b" : "#f0f0ee" } : undefined}>{c.games ? short(v) : ""}</button>;
+          }),
+        ])}
+      </div>
+    </div>
+  );
+  const views = categoryViews({
+    id: "lacunas", label: count ? "Jogos por combinação" : "Jogo mediano por combinação", format: (v) => short(v),
+    note: count ? "As 15 combinações com mais jogos." : "As 15 combinações com o maior jogo mediano, entre as que têm 5 jogos ou mais.",
+    rows: ranked.map((c) => ({ key: `${c.genre}|${c.theme}`, label: name(c), value: c[metric]!, note: count ? `jogo mediano com ${int(c.medianCcu)}` : `${int(c.games)} jogos` })),
+    pie: { note: `Quantos jogos de cada tema existem nos ${genres.length} gêneros do mapa. Um jogo com dois temas conta nos dois.${count ? "" : " Usa a quantidade de jogos, porque medianas não se somam."}`, parts: themes.map((t) => ({ label: tagLabel(t), value: sum(cells.filter((c) => c.theme === t).map((c) => c.games)) })), format: (v) => `${int(v)} jogos` },
+    own: { kind: "mapa", draw: () => map },
+  });
   return (
     <Panel title="Mapa de lacunas: gênero e tema" source="calculated"
       sub="Cada célula cruza um gênero com um tema. Vazio pode ser espaço livre ou falta de interesse: olhe se o tema funciona em gêneros vizinhos."
-      actions={<Tabs label="Medida" value={metric} onChange={setMetric} options={[["medianCcu", "Jogo mediano"], ["games", "Quantidade"]]} />}>
-      <div className="scroll">
-        <div className="heatmap gaps" style={{ gridTemplateColumns: `minmax(140px, 1.4fr) repeat(${themes.length}, minmax(46px, 1fr))` }}>
-          <span />{themes.map((t) => <em key={t}>{tagLabel(t)}</em>)}
-          {genres.map((g) => [
-            <a key={g} href={href("genero", g)}>{tagLabel(g)}</a>,
-            ...themes.map((t) => {
-              const c = byKey.get(`${g}|${t}`)!;
-              const v = c[metric] ?? 0;
-              const share = c.games ? Math.log10(v + 1) / top : 0;
-              return <button key={g + t} disabled={!c.games} title={`${tagLabel(g)} + ${tagLabel(t)}: ${c.games} jogos${c.games ? `, jogo mediano com ${int(c.medianCcu)} jogadores` : ""}`} onClick={() => explore({ genre: g, theme: t })}
-                style={c.games ? { background: `color-mix(in oklab, #a9c0ff ${Math.round(share * 100)}%, #1a2340)`, color: share > 0.62 ? "#0b0b0b" : "#f0f0ee" } : undefined}>{c.games ? short(v) : ""}</button>;
-            }),
-          ])}
-        </div>
-      </div>
-    </Panel>
+      actions={<Tabs label="Medida" value={metric} onChange={setMetric} options={[["medianCcu", "Jogo mediano"], ["games", "Quantidade"]]} />}
+      views={views} />
   );
 }
 
@@ -189,17 +222,28 @@ function Habits({ market }: { market: MarketReport }) {
     ["Jogadores por servidor", "Tamanho máximo definido pelo criador.", market.serverSize],
     ["Quem publica", "Conta pessoal ou grupo.", market.creatorType],
   ];
+  const top = Math.max(...cards.flatMap((c) => c[2].map((r) => r.winRate ?? 0)));
   return (
     <Panel title="Hábitos e resultado" source="calculated" className="flush" sub="Parte dos jogos de cada faixa que está entre os 20% com mais público da própria idade. A média geral é 20%.">
       <div className="habits">
-        {cards.map(([title, note, rows]) => (
-          <div key={title}>
-            <h3>{title}</h3><p className="quiet">{note}</p>
-            <BarList max={Math.max(...cards.flatMap((c) => c[2].map((r) => r.winRate ?? 0)))} format={(v) => pct(v)} rows={rows.filter((r) => r.winRate != null).map((r) => ({ key: r.bucket, label: r.bucket, note: `${int(r.games)} jogos`, value: r.winRate! }))} />
-          </div>
-        ))}
+        {cards.map(([title, note, rows]) => <Habit key={title} title={title} note={note} rows={rows.filter((r) => r.winRate != null)} top={top} />)}
       </div>
     </Panel>
+  );
+}
+
+function Habit({ title, note, rows, top }: { title: string; note: string; rows: MarketReport["updateCadence"]; top: number }) {
+  const views = categoryViews({
+    id: `habitos-${title}`, label: title, max: top, format: (v) => pct(v), rows: rows.map((r) => ({ key: r.bucket, label: r.bucket, note: `${int(r.games)} jogos`, value: r.winRate! })),
+    pie: { note: "Em que faixa estão os vencedores. Faixa com mais jogos tende a ter mais deles.", parts: rows.map((r) => ({ label: r.bucket, value: Math.round(r.winRate! * r.games) })), ordered: true, format: (v) => `${int(v)} vencedores` },
+  });
+  const view = useView(views);
+  return (
+    <div>
+      <div className="habit-head"><h3>{title}</h3><KindSwitch views={views} title={title} /></div>
+      <p className="quiet">{view?.note ?? note}</p>
+      <ChartHost value={null}>{view?.draw()}</ChartHost>
+    </div>
   );
 }
 

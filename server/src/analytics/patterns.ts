@@ -1,38 +1,17 @@
 import { median, quantile, round, sorted, sum } from "../../../shared/stats.ts";
 import type { GameRow, NamePattern } from "../../../shared/types.ts";
 import { cleanName } from "../../../shared/classify.ts";
+import { ngrams } from "../../../shared/names.ts";
 
 /**
  * Descobre padrões de nome que vários criadores estão copiando ("steal a", "grow a", "nights in").
  * Não depende da taxonomia: é assim que nichos sem nome aparecem antes de virarem gênero.
  */
 
-const STOPWORDS = new Set(
-  "a an the of in on to for and or with your my by at from is it be as vs i you me we us new update upd alpha beta game games roblox v1 v2 v3 de do da o e um uma el la los x2 2x release released testing test event season part chapter remastered remake official the".split(" "),
-);
 const MIN_GAMES = 4;
 const MIN_CREATORS = 4;
 const NEW_AGE = 120;
 const MAX_PATTERNS = 60;
-
-/** "eggs" e "egg" são a mesma ideia. */
-const singular = (word: string) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word);
-
-/** Trechos do nome, da forma no singular para a forma escrita. */
-function ngrams(name: string): Map<string, string> {
-  const tokens = name.split(" ").filter(Boolean).slice(0, 10);
-  const grams = new Map<string, string>();
-  for (let i = 0; i < tokens.length; i++) {
-    for (let n = 1; n <= 3 && i + n <= tokens.length; n++) {
-      const slice = tokens.slice(i, i + n);
-      if (slice.every((t) => STOPWORDS.has(t) || /^\d+$/.test(t) || t.length < 2)) continue;
-      // Artigo solto na frente não ajuda; no fim ("steal a") faz parte do padrão, e "for animals" também.
-      if (n > 1 && STOPWORDS.has(slice[0]!) && slice[0] !== "for") continue;
-      grams.set(slice.map(singular).join(" "), slice.join(" "));
-    }
-  }
-  return grams;
-}
 
 function monthOf(ts: number): string {
   return new Date(ts * 1000).toISOString().slice(0, 7);

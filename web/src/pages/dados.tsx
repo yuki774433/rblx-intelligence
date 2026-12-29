@@ -22,6 +22,9 @@ const METHOD: [string, string, string][] = [
   ["Ondas", "calculated", "Começam quando a parte de um gênero no mercado sobe 25% acima do piso de 14 dias e terminam quando ele devolve metade do ganho."],
   ["Ciclo de vida", "calculated", "Começando: onda com até 14 dias. No embalo: mais de 14 dias e auge nos últimos 5. Passou do auge: auge mais antigo, sem devolver metade do ganho. Esfriou: devolveu metade nos últimos 30 dias. Estável: nenhuma onda e variação de até 15% no período."],
   ["Lugar no gênero", "calculated", "Posição do jogo entre os jogos ativos do mesmo gênero, medida por medida. Com menos de 12 jogos no subgênero, a comparação usa a família."],
+  ["Exposição", "calculated", "De 0 a 100, a média entre a posição do subgênero em número de jogos ativos e em visitas somadas, contra os outros subgêneros. É o quanto o público já viu de jogos assim."],
+  ["Mecânica padrão", "calculated", "Citada em 30% ou mais dos jogos do gênero que contam alguma mecânica, e 1,5 vez mais comum ali que na base. Códigos, bônus de grupo e outros recursos de divulgação não contam."],
+  ["Sofisticação de mercado", "hypothesis", "Encaixa cada subgênero em um dos cinco estágios de Eugene Schwartz. Exposição abaixo de 20: 1, novidade. De 20 a 39: 2, promessa maior. De 40 para cima: 5, identidade, se 60% do público está em jogos com mais de 1 ano e os 3 maiores têm 60% dele ou as estreias vingam 25% menos que na base; senão 4, mecanismo turbinado, com 2 ou mais mecânicas padrão; senão 3, mecanismo novo. Os cortes são escolha nossa."],
   ["Leitura de ideia", "hypothesis", `Compara as estreias do gênero (ou do gênero com o tema, se houver 8 jogos ativos) com as da base. Espaço aberto: estreias passam de ${TRACTION_CCU} jogadores ao menos 10% mais vezes que na base e os 3 maiores têm menos de 65% do público. Difícil: 25% menos vezes, ou os 3 maiores com 85% ou mais. O resto é disputado.`],
 ];
 const LIMITS = [

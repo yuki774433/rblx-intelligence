@@ -4,12 +4,13 @@ import { checkup } from "../../../shared/ideas.ts";
 import { comparePeriods } from "../../../shared/periods.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import type { GameDetail, GameHistory, Insight } from "../../../shared/types.ts";
-import { HistoryChart, PeriodChart } from "../charts/game-charts.tsx";
+import { historyViews, periodViews } from "../charts/game-charts.tsx";
 import { useCatalog, useDetail, useHistories } from "../lib/data.ts";
 import { age, ago, date, dateTime, dateUtc, dec, int, NONE, pct, short } from "../lib/format.ts";
 import { closeGame, compareList, explore, href, MAX_COMPARE, toggle, watchlist } from "../lib/state.ts";
+import { Switchable } from "./chart-tools.tsx";
 import { Dialog } from "./dialog.tsx";
-import { Standings } from "./standings.tsx";
+import { standingViews } from "./standings.tsx";
 import { Delta, Empty, GameLink, GenreLink, Icon, Loading, Panel, Score, Source, StageTag, Stat, Tabs, gameTitle } from "./ui.tsx";
 
 type Tab = "resumo" | "porque" | "rivais" | "registro";
@@ -131,14 +132,13 @@ function Summary({ detail }: { detail: GameDetail }) {
       </dl>
 
       <Panel title="Histórico" exportTitle={`Histórico de ${gameTitle(row.name)}`} className="history" table={history && points >= 2 ? historyTable(history) : undefined}
+        views={!error && history && points >= 2 ? historyViews(history, metric, isPlaceholderData) : undefined}
         actions={<><Tabs label="Métrica" value={metric} onChange={setMetric} options={[["ccu", "Jogadores"], ["visits", "Visitas por dia"]]} /><Tabs label="Período" value={range} onChange={setRange} options={RANGES} /></>}>
-      {error ? <Loading error={error} /> : !history ? <Loading /> : points < 2
-        ? <Empty title="O histórico deste jogo está começando">Primeira leitura em {dateTime(row.firstSeen)}. O gráfico aparece a partir da segunda.</Empty>
-        : <HistoryChart history={history} metric={metric} busy={isPlaceholderData} />}
+        {error ? <Loading error={error} /> : !history ? <Loading /> : points < 2 && <Empty title="O histórico deste jogo está começando">Primeira leitura em {dateTime(row.firstSeen)}. O gráfico aparece a partir da segunda.</Empty>}
       </Panel>
       <div className="credits">
-        <p><Source of="verified" /> Linha azul: leituras da nossa coleta desde {date(row.firstSeen)}.</p>
-        {history?.imported && <p><Source of="imported" /> Linha cinza: média diária do <a href={history.imported.url} target="_blank" rel="noreferrer">{history.imported.source}</a>. Até 14 de dezembro ele lia poucas vezes por dia, então a linha oscila com a hora da leitura.</p>}
+        <p><Source of="verified" /> Em azul: leituras da nossa coleta desde {date(row.firstSeen)}.</p>
+        {history?.imported && <p><Source of="imported" /> Em cinza: média diária do <a href={history.imported.url} target="_blank" rel="noreferrer">{history.imported.source}</a>. Até 14 de dezembro ele lia poucas vezes por dia, então o número oscila com a hora da leitura.</p>}
       </div>
 
       <Periods id={row.id} />
@@ -183,7 +183,7 @@ function Periods({ id }: { id: number }) {
         <Tabs label="Tamanho do período" value={String(days)} onChange={(v) => setDays(Number(v))} options={[["7", "7 dias"], ["14", "14 dias"], ["30", "30 dias"]]} />
       </header>
       <div className="two">
-        <PeriodChart comparison={comparison} />
+        <Switchable views={periodViews(comparison)} title="Período contra período" />
         <div>
           <table>
             <thead><tr><th>Medida</th><th className="num">Atual</th><th className="num">Anterior</th><th className="num">Variação</th></tr></thead>
@@ -220,7 +220,7 @@ function Why({ detail }: { detail: GameDetail }) {
       {place && (
         <section>
           <h3>Lugar entre {int(place.peers)} jogos de {tagLabel(place.scope)} <Source of="calculated" /></h3>
-          <Standings data={place} />
+          <Switchable views={standingViews(place)} title="Lugar no gênero" />
           <a className="ghost" href={href("criar", `diagnostico-${detail.row.id}`)}><Stethoscope size={15} aria-hidden /> Diagnóstico completo</a>
         </section>
       )}

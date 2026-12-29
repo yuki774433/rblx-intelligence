@@ -5,8 +5,8 @@ import type { GameRow, Provenance, Stage } from "../../../shared/types.ts";
 import { tagLabel } from "../../../shared/taxonomy.ts";
 import { clip, NONE, signed } from "../lib/format.ts";
 import { href } from "../lib/state.ts";
-import { ChartHost, ChartTools, downloadTable } from "./chart-tools.tsx";
-import type { ChartHandle } from "./chart-tools.tsx";
+import { ChartHost, ChartTools, downloadTable, KindSwitch, useView } from "./chart-tools.tsx";
+import type { ChartHandle, Views } from "./chart-tools.tsx";
 
 export const PROVENANCE: Record<Provenance, { label: string; short: string; help: string; icon: typeof BadgeCheck }> = {
   verified: { label: "Dado verificado", short: "Verificado", help: "Lido direto da API pública do Roblox, sem alteração.", icon: BadgeCheck },
@@ -113,7 +113,10 @@ interface PanelProps {
   source?: Provenance;
   table?: TableData;
   actions?: ReactNode;
-  children: ReactNode;
+  /** Formas de desenhar o gráfico do painel; o que vier em children fica embaixo dele. */
+  views?: Views;
+  before?: ReactNode;
+  children?: ReactNode;
   className?: string;
   /** Recolhível; abre fechado quando "closed". */
   fold?: "open" | "closed";
@@ -121,11 +124,12 @@ interface PanelProps {
   exportTitle?: string;
 }
 
-export function Panel({ title, sub, source, table, actions, children, className = "", fold, exportTitle = title }: PanelProps) {
+export function Panel({ title, sub, source, table, actions, views, before, children, className = "", fold, exportTitle = title }: PanelProps) {
   const [open, setOpen] = useState(fold !== "closed");
   const [asTable, setAsTable] = useState(false);
   const [chart, setChart] = useState<ChartHandle | null>(null);
   const box = useRef<HTMLElement>(null);
+  const view = useView(views);
   const id = useId();
   return (
     <section ref={box} className={`panel ${className}`} aria-labelledby={id}>
@@ -142,19 +146,29 @@ export function Panel({ title, sub, source, table, actions, children, className 
         </div>
         <div className="panel-actions">
           {open && actions}
+          {open && views && <KindSwitch views={views} title={title} off={asTable} onPick={() => setAsTable(false)} />}
           {open && table && (
             <button className="ghost" aria-pressed={asTable} onClick={() => setAsTable(!asTable)} title={asTable ? "Ver gráfico" : "Ver como tabela"}>
               <Table2 size={16} aria-hidden /> <span className="wide">{asTable ? "Gráfico" : "Tabela"}</span>
             </button>
           )}
           {open && asTable && table && <button className="square" title="Baixar tabela em CSV" aria-label={`Baixar tabela: ${title}`} onClick={() => downloadTable(exportTitle, table)}><FileDown size={15} /></button>}
-          {open && chart && <ChartTools chart={chart} title={exportTitle} note={source === "imported" ? "Dados do Roblox Trend Tracker. " : source ? `${PROVENANCE[source].label}. ` : ""} target={box} />}
+          {open && chart && <ChartTools chart={chart} title={exportTitle} note={source === "imported" ? "Dados do Roblox Trend Tracker. " : source ? `${PROVENANCE[source].label}. ` : ""} caption={view?.note ?? ""} target={box} />}
         </div>
       </header>
       {open && (
         <div className="panel-body">
           {sub && <p className="sub">{sub}</p>}
-          <ChartHost value={setChart}>{asTable && table ? <PlainTable data={table} /> : children}</ChartHost>
+          <ChartHost value={setChart}>
+            {asTable && table ? <PlainTable data={table} /> : (
+              <>
+                {before}
+                {view?.note && <p className="sub chart-note">{view.note}</p>}
+                {view?.draw()}
+                {children}
+              </>
+            )}
+          </ChartHost>
         </div>
       )}
     </section>
@@ -200,13 +214,18 @@ export function Stat({ label, value, note, source }: { label: string; value: Rea
   );
 }
 
+export interface BarRow {
+  key: string;
+  label: string;
+  value: number;
+  note?: string;
+  href?: string;
+  tip?: string;
+  /** Quando a cor já identifica o item em outro lugar da tela. */
+  color?: string;
+}
 /** Barras horizontais em HTML: um valor por linha, mesma base, rótulo clicável. */
-export function BarList({ rows, format, max, diverging }: {
-  rows: { key: string; label: ReactNode; value: number; note?: string; href?: string; tip?: string }[];
-  format: (v: number) => string;
-  max?: number;
-  diverging?: boolean;
-}) {
+export function BarList({ rows, format, max, diverging }: { rows: BarRow[]; format: (v: number) => string; max?: number; diverging?: boolean }) {
   const top = max ?? Math.max(...rows.map((r) => Math.abs(r.value)), 1e-9);
   return (
     <ul className={`bars ${diverging ? "diverging" : ""}`}>
@@ -216,7 +235,7 @@ export function BarList({ rows, format, max, diverging }: {
           <>
             <span className="bar-label">{r.label}{r.note && <small>{r.note}</small>}</span>
             <span className="bar-track">
-              <span className={`bar ${diverging ? (r.value < 0 ? "neg" : "pos") : ""}`} style={{ width: diverging ? `calc(${width} / 2)` : width }} />
+              <span className={`bar ${diverging ? (r.value < 0 ? "neg" : "pos") : ""}`} style={{ width: diverging ? `calc(${width} / 2)` : width, background: r.color }} />
             </span>
             <b className="bar-value">{format(r.value)}</b>
           </>

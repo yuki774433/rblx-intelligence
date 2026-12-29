@@ -23,6 +23,10 @@ export function sum(values: Iterable<number>): number {
   return total;
 }
 
+export function mean(values: readonly number[]): number {
+  return sum(values) / values.length;
+}
+
 /** Função de percentil: devolve a posição (0 a 1) de um valor na distribuição, com empates no meio. */
 export function percentileRanker(values: Iterable<number>): (v: number) => number {
   const s = sorted(values);

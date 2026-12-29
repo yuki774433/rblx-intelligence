@@ -43,6 +43,8 @@ export interface IdeaDraft extends Idea {
 export const EMPTY_IDEA: IdeaDraft = { text: "", name: "", genre: null, theme: null, mechanics: [], manual: false };
 /** A mesma ideia passa de "Testar ideia" para "Montar conceito". */
 export const ideaDraft = createStore<IdeaDraft>("rblx.idea", EMPTY_IDEA);
+/** Tipo escolhido em cada gráfico: linhas, barras, pizza ou a forma própria dele. */
+export const chartKinds = createStore<Record<string, string>>("rblx.kinds", {});
 export const recentSearches = createStore<string[]>("rblx.recent", []);
 export const explorerView = createStore<"table" | "cards">("rblx.view", "table");
 
@@ -56,7 +58,7 @@ export interface Route {
   arg: string | null;
 }
 
-const PAGES = ["painel", "explorar", "tendencias", "generos", "genero", "mercado", "criar", "comparar", "lista", "dados", "jogo"];
+const PAGES = ["painel", "explorar", "tendencias", "generos", "genero", "mercado", "sofisticacao", "criar", "comparar", "lista", "dados", "jogo"];
 
 function parse(hash: string): Route {
   const text = decodeURIComponent(hash.replace(/^#/, ""));
